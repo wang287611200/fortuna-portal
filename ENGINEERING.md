@@ -244,7 +244,7 @@ src/styles/index.css
 
 ### 6.2 CI、忽略清单与分包策略
 
-- **CI-only 门禁**：通过 [.github/workflows/ci.yml](./.github/workflows/ci.yml) 在 `main` 分支 push 与 PR 自动执行（先检测 `package.json` 与 `package-lock.json`，再按 `npm ci` → `format:check` → `check:tokens` → `lint` → `test` → 注入生产占位环境变量的 `build` 分步执行，避免生产变量污染 `vitest`）；本地开发请将 `.env.example` 复制为 **`.env.development.local`**（避免污染本地 `vite build`）。
+- **CI-only 门禁（内网构建机）**：由公司内网构建机使用 `.nvmrc` 锁定的 Node `22 LTS` 执行门禁（不强制安装本地 Husky），依次运行 `npm ci` → `npm run format:check` → `npm run check:tokens` → `npm run lint` → `npm run test` → 注入生产占位环境变量的 `npm run build`（避免生产变量污染 `vitest`）；本地开发请将 `.env.example` 复制为 **`.env.development.local`**（避免污染本地 `vite build`）。
 - **Prettier / ESLint 忽略边界**：Phase 0 必须在 `.prettierignore` 与 `eslint.config.js#ignores` 中显式排除 `prototypes/`、`.agents/`、`docs/archive/`、`src/styles/tokens.css` 与 `src/api/types.generated.ts`，防止格式化工具误改自动生成的 `tokens.css` 触发 `check:tokens` 字节校验失败。
 - **分包策略**：路由级 `React.lazy` + 同构 Skeleton `Suspense`；Vite 手动拆分 `vendor-react`、`vendor-radix`、`vendor-tanstack`、`vendor-recharts`。
 

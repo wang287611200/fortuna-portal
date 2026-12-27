@@ -49,6 +49,6 @@ Thirteen workspace skills are checked into `.agents/skills/`. Follow this strict
 ## 4. Verification & Repository Hygiene
 
 - Always use repository-relative links in Markdown specs (never machine-local `file:///Users/...` paths).
-- Run `npm run format:check && npm run verify` after each phase or significant change (once Phase 0 initializes `package.json`); CI runs the same gate via `.github/workflows/ci.yml` (CI-only, no mandatory Husky).
-- Keep `PRODUCT.md`, `DESIGN.md`, `ENGINEERING.md`, `AGENTS.md`, `README.md`, `.nvmrc`, `.env.example`, `.github/workflows/ci.yml`, `docs/design-tokens.json`, and `.agents/skills/` committed to Git.
+- Run `npm run format:check && npm run verify` after each phase or significant change (once Phase 0 initializes `package.json`); internal CI build machines run the same gate (CI-only, no mandatory Husky).
+- Keep `PRODUCT.md`, `DESIGN.md`, `ENGINEERING.md`, `AGENTS.md`, `README.md`, `.nvmrc`, `.env.example`, `docs/design-tokens.json`, and `.agents/skills/` committed to Git.
 - Do not commit secrets, `.env*` (except `.env.example`), `node_modules/`, `dist/`, `docs/previews/`, `.agents/skills/impeccable/scripts/bin/`, `.impeccable/config.local.json`, or `.agents/hooks.json`.

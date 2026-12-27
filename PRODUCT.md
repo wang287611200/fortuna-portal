@@ -315,7 +315,6 @@ fortuna-portal/
 ├── AGENTS.md                          # AI Agent 协作规则与工程护栏
 ├── .nvmrc                             # 锁定 Node 22 LTS
 ├── .env.example                       # 环境变量模板
-├── .github/workflows/ci.yml           # CI 门禁（format:check + verify）
 ├── scripts/
 │   ├── generate-tokens.mjs            # 由 design-tokens.json 单向生成 src/styles/tokens.css
 │   └── check-tokens.mjs               # 漂移校验、精准色值扫描、键对称与 RGBA 合成 WCAG 校验
