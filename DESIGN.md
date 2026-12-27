@@ -10,7 +10,7 @@ colors:
   ink-secondary: "#465056"
   ink-muted: "#556067"
   hairline-default: "#DCE2E5"
-  hairline-strong: "#8B959C"
+  hairline-strong: "#727D85"
   jade-primary: "#356F74"
   jade-hover: "#29585C"
   jade-fg: "#FFFFFF"
@@ -34,7 +34,7 @@ colors:
   cobalt-info-border: "#BFDBFE"
 typography:
   page-title:
-    fontFamily: "Inter, Noto Sans SC, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif"
+    fontFamily: "Inter, Noto Sans SC, Noto Sans CJK SC, Source Han Sans SC, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 700
     lineHeight: 1.3
@@ -161,7 +161,7 @@ components:
 
 # Design System: Fortuna Portal
 
-> **权威性说明**：本文档是 **Fortuna Portal** 自有的视觉、页型布局、交互、排版、文案、动效与 Token 设计规范。与 [PRODUCT.md](./PRODUCT.md)（产品与信息架构）、[ENGINEERING.md](./ENGINEERING.md)（技术栈与工程架构）以及配套的 [design-tokens.json](./docs/design-tokens.json)（机器可读 Token 源，v1.1.0）共同构成项目权威四件套；凡涉及视觉、色彩、间距、字号、布局、文案与动效细节，一律以本文档为准。
+> **权威性说明**：本文档是 **Fortuna Portal** 自有的视觉、页型布局、交互、排版、文案、动效与 Token 设计规范。与 [PRODUCT.md](./PRODUCT.md)（产品与信息架构）、[ENGINEERING.md](./ENGINEERING.md)（技术栈与工程架构）以及配套的 [design-tokens.json](./docs/design-tokens.json)（机器可读 Token 源，v1.1.1）共同构成项目权威四件套；凡涉及视觉、色彩、间距、字号、布局、文案与动效细节，一律以本文档为准。
 
 ---
 
@@ -213,7 +213,7 @@ Fortuna Portal 是面向 SRE 与业务研发团队的企业级云原生交付控
 | 次文本 | `--text-secondary` | `#465056` | `8.26:1` | `#A8B3C4` | `8.47:1` |
 | 辅助/元信息 | `--text-muted` | `#556067` | `6.45:1`（`subtle` 上 `5.67:1`） | `#94A3B8` | `7.00:1`（`subtle` 上 `6.23:1`） |
 | 默认细线 | `--border` | `#DCE2E5` | — | `#243044` | — |
-| 强调控件边框 | `--border-strong` | `#8B959C` | `3.05:1`（UI 达标） | `#5E6D86` | `3.43:1`（UI 达标） |
+| 强调控件边框 | `--border-strong` | `#727D85` | `4.21:1`（全合成面 ≥ `3.53:1`） | `#6E7E96` | `4.46:1`（全合成面 ≥ `3.4:1`） |
 
 ### 4 套国风品牌色系 × 明暗适配
 
@@ -240,7 +240,7 @@ Fortuna Portal 是面向 SRE 与业务研发团队的企业级云原生交付控
 | 语义态 | 典型业务状态 | Light 图标/条 | Light 柔底 / 文本 | Dark 图标/条 | Dark 文本 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Success** | `就绪` / `成功` / `已连接` | `#1F8A68` (`4.29:1`) | `#ECFDF5` / `#11664D` (`6.58:1`) | `#34D399` (`9.34:1`) | `#4ADEA8` (`10.52:1`) |
-| **Running** | `运行中` / `同步中` | 跟随 `--primary` | `--primary-soft` / `--primary-text` | 跟随 `--primary` | `--primary` |
+| **Running** | `运行中` / `同步中` | 跟随 `--primary` | `--primary-soft` / `--primary-text` | 跟随 `--primary` | `--primary-text` |
 | **Warning** | `降级` / `待审批` / `有告警` | 跟随主题 `--warn-bar` | `--warn-soft` / `--warn-text` | 跟随主题 `--warn-bar` | `--warn-text` |
 | **Error** | `失败` / `已阻断` / `高危` | `#C93B31` (`5.06:1`) | `#FEF3F2` / `#B42318` (`6.05:1`) | `#F87171` (`6.49:1`) | `#FCA5A5` (`9.46:1`) |
 | **Info** | `提示` / `变更说明` | `#1D4ED8` (`6.16:1`) | `#EFF6FF` / `#1D4ED8` (`6.16:1`) | `#60A5FA` | `#93C5FD` (`9.96:1`) |
@@ -261,7 +261,8 @@ Fortuna Portal 是面向 SRE 与业务研发团队的企业级云原生交付控
 
 根节点强制设置 `<html lang="zh-Hans">`，确保浏览器以简体中文字形与断行规则渲染。
 
-- **UI 字体栈**：`'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif`（`Inter` 优先处理拉丁与数字，`Noto Sans SC` / `PingFang SC` 提供真实 `400/500/600/700` 中文字重，避免伪粗体）。
+- **UI 字体栈**：`'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif`（`Inter` 优先处理拉丁与数字，覆盖 macOS / Windows / Linux 常见真实 `400/500/600/700` 中文字重，避免伪粗体）。
+- **离线 / 内网字体加载策略**：严禁引用 Google Fonts 等外部 CDN；`Inter` 与 `JetBrains Mono` 通过 `@fontsource-variable/inter`、`@fontsource-variable/jetbrains-mono` 本地自托管（`font-display: swap`），中文正文字重优先走系统原生字体，杜绝企业内网/国内网络阻塞或包体膨胀。
 - **工程等宽字体栈**：`'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`，**仅用于**集群 ID、K8s 版本、Git SHA、镜像地址、资源配额、YAML、Pod 日志、Web Terminal 命令与按键提示（`<kbd>`）。禁止把等宽字体当作装饰性的“极客风”滥用在中文标题或按钮上。
 
 ### 固定字号阶梯（Fixed rem Scale）
@@ -343,8 +344,9 @@ Operate 模式不采用随视口漂移的 `clamp()` 流式标题，全端使用�
 
 ### 移动端结构降维（< 1024px）
 
-- **顶栏收敛**：仅保留「汉堡抽屉按钮 + 当前页面标题 + 搜索图标 + 明暗快切」，三维主题与视角切换收纳至侧滑抽屉。
-- **底部悬浮玻璃胶囊 Dock**：开启 `liquid` 模式时呈圆角悬浮胶囊（距底部 `12px + env(safe-area-inset-bottom)`），常驻 ≤ 4 项高频入口（含 1 个「平台/团队快切」）。
+- **顶栏收敛与左侧抽屉**：顶栏仅保留「汉堡抽屉按钮（`aria-expanded`/`aria-controls`）+ 当前页面标题 + 搜索图标 + 明暗快切」。侧滑抽屉宽 `280px`（`max-w-[85vw]`、`z-drawer (40)`），强制 Focus Trap 与路由变更自动收起，且必须完整收纳「**区域 / 团队→项目动态上下文选择器** + 视角切换 + 三维主题 + 用户与 `dev` 角色快切」。
+- **桌面端折叠侧栏无障碍**：`Sidebar` 折叠为 `64px` 纯图标态时，除鼠标悬停外必须支持键盘 **`:focus-visible` 触发中文 Tooltip**。
+- **底部悬浮玻璃胶囊 Dock**：开启 `liquid` 模式时呈圆角悬浮胶囊（距底部 `12px + env(safe-area-inset-bottom)`），**总数 `≤ 4` 项**（含 1 个「平台/团队快切」）。
 - **表格转卡片**：所有 `DataTable` 在 `< 768px` 自动降维为结构化信息卡片（主标识 + 状态徽章顶部对齐，资源水位 2 列栅格，快捷操作固定卡片底栏）。
 - **泳道转纵向**：方案 C 水平泳道在 `< 1024px` 自动变为纵向 Stage 流程栈，阶段插入按钮居中落于每段底部连接线处；**移动端 `< 1024px` 必须解除 C 类画布页外层 `overflow: hidden`，恢复整页纵向自然滚动并在底端预留 `pb-24` 避让悬浮 Dock**。
 - **触控热区扩展**：在 `< 1024px` 或 `@media (pointer: coarse)` 下，泳道 `+` 插入按钮（视觉仍 `24×24px`）与顶栏图标按钮必须通过伪元素或透明内边距扩展至 **`44×44px` 最小触控热区**；`< 640px` 窄屏下右侧 `Sheet` 自动降维为全屏滑出（`100vw × 100dvh`，底栏适配 `env(safe-area-inset-bottom)`）。
@@ -358,7 +360,7 @@ Operate 模式不采用随视口漂移的 `clamp()` 流式标题，全端使用�
 | **A 类 · 概览大盘页** | `全局概览`、`团队工作台`、`可观测性` | `max-w-[1440px]` 居中，外层主画布自然滚动 | `PageHeader` → `20px` → 4 列等高 KPI 行 → `24px` → 12 列主辅区（主图 `7–8` 列 + 侧表/告警 `4–5` 列）→ `24px` → 明细表或发布动态流 |
 | **B 类 · 高密列表 + 分面筛选 + 右侧抽屉页** | `集群纳管`、`应用中心`、`发布与交付`、`治理与安全`、`交付引擎` | `max-w-[1440px]` 居中，外层自然滚动；表头局部 `sticky top-[56px]` | `PageHeader` → 可选二级 Tab 栏（高 `36px`）→ `16px` → 分面筛选工具条（搜索框 + 虚线筛选 Chip + 已选计数 + `重置筛选`）→ `16px` → `DataTable`（`< 768px` 转垂直卡片）；右侧 `440px` / `520px` Sheet 叠加滑出并同步 URL `?drawer=...` |
 | **C 类 · 全宽编排与运行画布页** | `流水线` 编排、`流水线运行态`、`自动化流` | `100%` 全宽，**视口锁定 `height: calc(100dvh - 56px)` + `overflow: hidden`**，仅画布内部滚动 | 固定次级工具条（高 `48px`，含面包屑/运行号、`泳道 / 甘特图 / YAML` 切换、`⌘Z/⌘⇧Z` 与主操作）→ 可选遥测条（高 `44px`）→ 独立滚动工作画布（`flex-1 overflow-auto`）→ 可选底部图例栏（高 `36px`）；右侧 Sheet 覆盖滑出，不挤压底层画布 |
-| **D 类 · 配置表单与展示页** | `平台设置`、`团队设置`、`3D Component Kit` | `max-w-[1440px]` 居中，外层主画布自然滚动 | 表单页主内容限宽 `max-w-[760px]`（或左侧 `200px` 子导航 + 右侧 `max-w-[760px]` 分组表单卡片），存在未保存改动时底部显示固定操作条；`3D Component Kit` 采用 12 列展示栅格 |
+| **D 类 · 配置表单与展示页** | `平台设置`、`团队设置`、`3D Component Kit`、`系统页` | `max-w-[1440px]` 居中，外层主画布自然滚动 | 表单页主内容限宽 `max-w-[760px]`（或左侧 `200px` 子导航 + 右侧 `max-w-[760px]` 分组表单卡片），存在未保存改动时底部显示固定操作条；`/login` 与 `/auth/callback` 为**无 AppShell 独立居中 L2 玻璃认证卡**，`/403` 与 `404` 在已认证态保留 AppShell 并提供返回主 CTA；`/platform/kit` 采用 12 列展示栅格，其局部多主题预览容器必须同时声明 `data-theme`、`data-mode`、`data-surface` 三属性 |
 
 ### 滚动归属与 URL 同步布局规范
 
@@ -391,11 +393,11 @@ Liquid Glass 的价值在于**让外壳悬浮在工作面之上、让内容区�
 
 ### 无障碍降级、嵌套合成禁令与 `zIndex` 层级表
 
-- **系统降低透明度**：`@media (prefers-reduced-transparency: reduce)` 时自动将 L1/L2 光学表面切换为 `crisp` 实色语义面并禁用 `backdrop-filter`。
+- **系统降低透明度**：`@media (prefers-reduced-transparency: reduce)` 由 `scripts/generate-tokens.mjs` 在 `src/styles/tokens.css` 末尾以同优先级 `[data-surface="liquid"][data-mode="..."]` 生成，自动将 L1/L2 光学表面切换为实色面、禁用 `backdrop-filter`、**隐藏 L0 `--ambient-1/2/3`** 并将半透白边重置为实色 `--border`。
 - **高对比度模式**：`@media (forced-colors: active)` 下为玻璃边框与状态圆点补充 `1px solid CanvasText` / `Highlight` 兜底，避免半透白边消失。
-- **浏览器模糊回退**：`@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` 下将 L1/L2 底色提升至 `0.95` 高不透明度，防止无模糊环境文字透底不可读。
+- **浏览器模糊回退**：`@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` 同样由 `generate-tokens.mjs` 输出至 `tokens.css` 末尾（引用 `l1NoBlurBg` / `l2NoBlurBg`，`0.95 / 0.96` 高不透明度），杜绝在 `index.css` 手写 `rgba()` 冲突 `check:tokens`。
 - **禁止嵌套 `backdrop-filter`**：L1 玻璃壳层内部的胶囊（如顶栏分段切换、色板条）只使用半透明底色与高光描边，**不得叠加第二层 `backdrop-filter`**；数据表行、日志行禁用逐行模糊以保障 Safari 帧率。
-- **无碰撞 `zIndex` 分层（来自 `design-tokens.json` v1.1.0）**：`base(0) < sticky(20) < header(30) < dock(35) < drawer(40) < sheet(50) < popover(60) < modal(70) < commandPalette(75) < toast(80) < tooltip(90)`，杜绝 Sheet 内弹出 `Select` / `AlertDialog` / `Tooltip` 被遮挡。
+- **无碰撞 `zIndex` 分层（来自 `design-tokens.json` v1.1.1）**：`base(0) < sticky(20) < header(30) < dock(35) < drawer(40) < sheet(50) < popover(60) < modal(70) < commandPalette(75) < toast(80) < tooltip(90)`，杜绝 Sheet 内弹出 `Select` / `AlertDialog` / `Tooltip` 被遮挡。
 
 ### Shadow Vocabulary（阴影词表）
 
@@ -524,7 +526,7 @@ Operate 模式的用户直接进入任务，动效只服务于**状态反馈、�
 | :--- | :--- | :--- | :--- |
 | **Button** | `sm: 32px` / `md: 36px`，圆角 `8px` | 5 变体：`primary`（每屏最多 1 个主行动）、`secondary`（`primary-soft`）、`outline`、`ghost`、`destructive`；`:active` `scale(0.98)` | 纯图标按钮强制 `aria-label` 与 Tooltip；`loading` 禁用点击并保留原宽度防抖动；`:focus-visible` `2px` `--focus-ring` |
 | **StatusBadge** | 圆角 `9999px`，`px-2 py-0.5`，`12px` | 5 语义态（含 `6px` 圆点 + 中文标准文案）；高密度表中单列对齐 | `Running` 态圆点柔和呼吸；状态动态变化区配 `aria-live="polite"` |
-| **Input / Select / Textarea** | 高 `36px`，圆角 `8px`，内边距 `0 12px` | `1px solid --border`，悬停 `--border-strong`，错误 `--error` 完整描边 + 下方 `12px` 具体恢复说明 | 可见 `<label>`（严禁仅靠 placeholder）；`aria-invalid` + `aria-describedby` 关联错误文 |
+| **Input / Select / Textarea** | 高 `36px`，圆角 `8px`，内边距 `0 12px` | 默认态 **`1px solid --border-strong`**（满足 WCAG 1.4.11 非文本 `≥ 3.0:1`，`--border` 仅用于装饰分割线/表格细线），错误态 `--error` 完整描边 + 下方 `12px` 具体恢复说明 | 可见 `<label>`（严禁仅靠 placeholder）；`aria-invalid` + `aria-describedby` 关联错误文 |
 | **Card** | 圆角 `14px`（`liquid`）/ `12px`（`crisp`），`p-4` 或 `p-5` | L2 高不透明业务面，单层独立存在，严禁嵌套卡片、严禁左侧竖条 | 可点击卡片需提供明确 `:hover` 描边提亮与键盘 `Enter/Space` 聚焦 |
 | **DataTable + 分面筛选** | 表头 `36px`，数据行 `44px`/`52px` | 表头固定、数值列右对齐且 `tabular-nums`；虚线分面筛选器支持多维叠加与一键 `重置筛选` | `< 768px` 自动转垂直卡片；加载态使用同结构 **Skeleton 骨架屏**，严禁整表转圈 |
 | **Sheet（右侧滑出抽屉）** | 桌面 `440px`（配置）/ `520px`（终端/日志）；`< 640px` 全屏 `100vw × 100dvh` | 统一为 **L1 强玻璃浮层（`0.74 / 0.74` + `blur 28px saturate 200–210%`）**，底部固定操作栏（适配 `safe-area-inset-bottom`）；内嵌终端/日志区锁定 L3 实色 `#0C111B` | 强制焦点陷阱（Focus Trap）、`Escape` 关闭并归还焦点；存在未保存编辑时先触发脏表单确认 |

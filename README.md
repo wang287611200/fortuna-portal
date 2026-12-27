@@ -11,7 +11,7 @@
 | [PRODUCT.md](./PRODUCT.md) | 产品定位、双视角 12 大模块、核心领域实体与状态机、`PipelineIR` / `Argo YAML` 契约、路由表与 Phase 0–3 路线图 |
 | [DESIGN.md](./DESIGN.md) | 视觉北极星（*Porcelain Optics · 青瓷光学仪器*）、三维正交主题、L0–L3 液态玻璃、CJK 排版、A/B/C/D 四类页型与交互/无障碍规范 |
 | [ENGINEERING.md](./ENGINEERING.md) | 技术栈矩阵、四层状态边界、Repository 与 SSE/WebSocket 契约、Token 单向生成与静态门禁、安全基线、RBAC 与三层测试门禁 |
-| [docs/design-tokens.json](./docs/design-tokens.json) | 机器可读的设计 Token 源（v1.1.0，全系已通过 L0/L1/L2 RGBA 合成 WCAG 2.1 校验） |
+| [docs/design-tokens.json](./docs/design-tokens.json) | 机器可读的设计 Token 源（v1.1.1，全系已通过 L0/L1/L2 RGBA 合成 WCAG 2.1 校验） |
 
 其他说明：
 
@@ -27,16 +27,22 @@
 
 ## 环境变量
 
-复制 [.env.example](./.env.example) 为 `.env.local` 按需调整：
+复制 [.env.example](./.env.example) 为 **`.env.development.local`** 按需调整（仅 `vite dev` 加载，避免污染本地 `vite build` / `npm run verify` 生产构建守卫）：
 
-| 变量 | 说明 | 默认值 |
+| 变量 | 说明 | 开发默认值 |
 | :--- | :--- | :--- |
 | `VITE_DATA_SOURCE` | 数据源切换：`mock` / `live` | `mock` |
 | `VITE_AUTH_MODE` | 认证模式：`dev`（免登 + 角色快切）/ `oidc` | `dev` |
-| `VITE_API_BASE_URL` | Go 控制面 HTTP / SSE 基地址 | `http://localhost:8080/api/v1` |
-| `VITE_WS_BASE_URL` | `Web Terminal` WebSocket 基地址 | `ws://localhost:8080/ws/v1` |
+| `VITE_API_BASE_URL` | Go 控制面 HTTP / SSE 基地址（支持 `/` 同源相对路径） | `http://localhost:8080/api/v1` |
+| `VITE_WS_BASE_URL` | `Web Terminal` WebSocket 基地址（支持 `/` 同源相对路径） | `ws://localhost:8080/ws/v1` |
 
-> 生产构建（`vite build`）内置安全断言：禁止以 `VITE_AUTH_MODE=dev` 或 `VITE_DATA_SOURCE=mock` 打包上线。
+> **生产构建防泄漏守卫（fail-closed）**：默认 `vite build`（`mode === 'production'`）强制要求 `VITE_DATA_SOURCE=live` 且 `VITE_AUTH_MODE=oidc` 且 `VITE_API_BASE_URL` 非空，否则中止构建。本地运行生产构建验收：
+>
+> ```bash
+> VITE_DATA_SOURCE=live VITE_AUTH_MODE=oidc VITE_API_BASE_URL=/api/v1 VITE_WS_BASE_URL=/ws/v1 npm run build
+> ```
+>
+> Phase 0–2 如需打包离线演示站点，可使用 `vite build --mode demo`（仅用于非生产演示）。
 
 ## 标准脚本（Phase 0 脚手架初始化后可用）
 

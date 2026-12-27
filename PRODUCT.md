@@ -72,7 +72,7 @@
   - 右侧滑出 Sheet 抽屉（配置编辑 `440px` / `Web Terminal`、`Pod` 日志与集群详情 `520px`），保留底层列表或泳道上下文。
 - **移动端（`< 1024px`）**：
   - 顶栏收敛为「汉堡抽屉 + 当前页面标题 + 搜索图标 + 明暗快切」，三维主题与视角切换收纳进侧边抽屉。
-  - `liquid` 模式下启用底部悬浮玻璃胶囊 Dock（常驻 `<= 4` 项高频入口 + 1 个视角快切）。
+  - `liquid` 模式下启用底部悬浮玻璃胶囊 Dock（**总计 `<= 4` 项**，含 1 个视角快切）。
   - `< 768px` 所有 `DataTable` 降维为垂直信息卡片；`< 640px` Sheet 降维为全屏滑出（`100vw × 100dvh`）；`< 1024px` 方案 C 横向泳道降维为纵向 Stage 流程栈。
 
 ### 3.2 四条核心端到端操作闭环
@@ -264,7 +264,7 @@ export interface PipelineRun {
 | **`Application`** | `id`, `name`, `teamId`, `projectId`, `repo`, `owner`, `envs: { dev, stage, prod }`, `secretCount`, `updatedAt` | `Active ↔ Frozen`；`Active → Deprecated`；各环境持独立版本 SHA 与同步态（`Synced / OutOfSync / Progressing / Degraded`） |
 | **`PipelineRun`** | `runId`, `pipelineId`, `pipelineRevision`, `gitSha`, `triggeredBy`, `phase`, `steps`, `startedAt`, `finishedAt` | `Pending → Running`；`Running → Suspended \| Succeeded \| Failed \| Error`；`Suspended → Running \| Failed`（拒绝/超时） |
 | **`Release`** | `id`, `appId`, `env`, `version`, `previousVersion`, `strategy`（`canary` / `blue-green` / `rolling`）, `canaryWeight`, `p99Ms`, `errorRatePct`, `revision`, `status` | `Draft → WaitingApproval → Syncing → Canary10 → Canary50 → Succeeded`；任一灰度阶段可 `→ RolledBack`（30s 目标）或 `→ Failed` |
-| **`ApprovalGate`** | `id`, `releaseId?`, `runId?`, `stepId`, `requester`, `approvers`, `quorum`, `disallowSelfApproval`, `opaPassed`, `expiresAt`, `decisionReason?`, `status` | `Pending → Approved \| Rejected \| Expired`（终态不可逆；并发审批走 `revision` 乐观锁返回 `409 CONFLICT`） |
+| **`ApprovalGate`** | `id`, `revision`, `releaseId?`, `runId?`, `stepId`, `requester`, `approvers`, `quorum`, `disallowSelfApproval`, `opaPassed`, `expiresAt`, `decisionReason?`, `status` | `Pending → Approved \| Rejected \| Expired`（终态不可逆；并发审批走 `revision` 乐观锁返回 `409 CONFLICT`） |
 | **`OpaPolicy`** | `id`, `code`, `name`, `severity`（`Block` / `Warn`）, `scope`, `enabled`, `violationCount`, `updatedBy`, `updatedAt` | `Enabled ↔ Disabled`（关闭需输入策略码 + 必填审计原因） |
 | **`WorkflowDefinition`** | `id`, `name`, `teamId`, `projectId`, `revision`, `trigger`, `nodes: WorkflowNode[]`（支持 `action / condition(yesBranch, noBranch) / approval / notify` 树）, `status` | `Draft → Published ↔ Disabled`；支持无副作用 `DryRun` 仿真路径追踪 |
 | **`AuditLog`** | `id`, `timestamp`, `actor`, `role`, `action`, `resourceType`, `resourceId`, `reason?`, `requestId`, `result`（`Allowed` / `Denied` / `Failed`） | 只追加不可变记录（Append-only）；覆盖 `排空节点`、`关闭 OPA`、`批准/拒绝门禁`、`触发回滚`、`查看密钥明文` |
@@ -278,8 +278,8 @@ export interface PipelineRun {
 | 分类 | 路由路径 | 对应模块 / 页面 | 页型（`DESIGN.md`） |
 | :--- | :--- | :--- | :--- |
 | 系统路由 | `/` | 按角色重定向（`SRE` → `/platform/overview`，`Dev / Tech Lead` → `/team/workbench`） | — |
-| 系统路由 | `/login`、`/auth/callback` | SSO / OIDC 登录与回调（`VITE_AUTH_MODE=oidc`） | D |
-| 系统路由 | `/403`、`*` | 无权限提示（含申请说明） / 404 未找到页面 | D |
+| 系统路由 | `/login`、`/auth/callback` | SSO / OIDC 登录与回调（无 AppShell 独立居中 L2 玻璃认证卡） | D |
+| 系统路由 | `/403`、`*` | 无权限提示（含申请说明） / 404 未找到页面（已认证态保留 AppShell） | D |
 | 平台视角 | `/platform/overview` | `全局概览` | A |
 | 平台视角 | `/platform/clusters` | `基础设施 → 集群纳管`（含 `520px` `Web Terminal` 抽屉） | B |
 | 平台视角 | `/platform/delivery` | `交付引擎`（构建队列、`Argo CD` 实例、插件市场） | B |
@@ -320,12 +320,12 @@ fortuna-portal/
 │   ├── generate-tokens.mjs            # 由 design-tokens.json 单向生成 src/styles/tokens.css
 │   └── check-tokens.mjs               # 漂移校验、精准色值扫描、键对称与 RGBA 合成 WCAG 校验
 ├── docs/
-│   ├── design-tokens.json             # 机器可读的设计 Token 源（v1.1.0）
+│   ├── design-tokens.json             # 机器可读的设计 Token 源（v1.1.1）
 │   └── archive/                       # 已废弃的历史启动规范归档
 ├── prototypes/                        # 历史交互原型参考（禁导入 src/）
 └── src/
     ├── config/env.ts                  # zod 校验 import.meta.env
-    ├── api/                           # OpenAPI 类型、httpClient、pagination、7 大 Repository 与 transports
+    ├── api/                           # types.ts/types.generated.ts、httpClient、8 大 Repository 与 transports
     ├── auth/                          # 作用域 RBAC 权限点、AuthGuard 与 Can 守卫组件
     ├── core/workflow/                 # PipelineIR、validatePipelineIR、argoCompiler 与 Vitest 单测
     ├── store/                         # useThemeStore、usePipelineStore、useLayoutStore、useAuthStore
@@ -341,7 +341,7 @@ fortuna-portal/
 
 | 阶段 | 周期 | 核心目标与交付路由 / 基础设施 | 验收门禁 |
 | :--- | :--- | :--- | :--- |
-| **Phase 0：底座与主题** | Week 1 | 初始化 `Vite + React 19 + TS (strict, noUncheckedIndexedAccess) + Tailwind CSS v4 (@theme inline + @custom-variant dark) + shadcn/ui + ESLint 9 (react-hooks, jsx-a11y, no-restricted-imports) + Prettier + Vitest`；落地 `scripts/{generate-tokens,check-tokens}.mjs`、`index.html` FOUC 脚本、`src/config/env.ts`、`src/api/{httpClient,pagination,errors,repositories}` 骨架（7 大接口 + Mock 适配）、`src/auth/`（含作用域 RBAC 与 `dev` 角色快切）、`ErrorBoundary`、`useScopedSearchParams`、`AppShell`、`⌘K`、`/` `/login` `/403` `*` 与 `/platform/kit` | `npm run format:check && npm run verify` 全绿；L2 主题持久化与 `ErrorBoundary` 测试通过；L3 桌面（`1440×900`）与移动（`390×844`）双视口冒烟零溢出零报错 |
+| **Phase 0：底座与主题** | Week 1 | 初始化 `Vite + React 19 + TS (strict, noUncheckedIndexedAccess) + Tailwind CSS v4 (@theme inline + @custom-variant dark) + Data Router (createBrowserRouter) + shadcn/ui + ESLint 9 (react-hooks, jsx-a11y, no-restricted-imports) + Prettier + Vitest`；落地 `scripts/{generate-tokens,check-tokens}.mjs`、`public/theme-init.js`、`src/config/env.ts`、`src/api/{httpClient,pagination,errors,repositories}` 骨架（8 大接口 + Mock 适配）、`src/auth/`（含路由+动作级 RBAC 与 `dev` 角色快切）、`ErrorBoundary`、`useScopedSearchParams`、`AppShell`、`⌘K`、系统路由（`/` `/login` `/auth/callback` `/403` `*`）、`/platform/kit` 及 `/platform/overview`、`/team/workbench` 轻量占位页（防 `/` 重定向 404） | `npm run format:check && npm run verify`（`build` 以生产占位 env 校验 fail-closed 守卫）全绿；L2 主题持久化与 `ErrorBoundary` 测试通过；L3 双视口冒烟零溢出零报错 |
 | **Phase 1：核心 MVP** | Week 2–3 | 跑通 `/platform/overview`、`/platform/clusters`（含 `520px` `Web Terminal` 抽屉与 `排空节点` 二次确认）、`/team/workbench`、`/team/pipelines` 列表与 `/team/pipelines/new` + `/team/pipelines/:pipelineId/edit`（方案 C 泳道 + `440px` Sheet + `⌘Z/⌘⇧Z` + `useBlocker` + 实时 `Argo YAML`） | `argoCompiler.test.ts` 覆盖 DNS-1123 清洗、空节点保护、串行、跨 Stage 汇聚、`suspend.duration` 门禁、`secretRef` 与 YAML 转义防注入全绿；`npm run verify` 全绿 |
 | **Phase 2：执行态与自动化流** | Week 4 | 补齐 `/team/pipelines/:pipelineId/runs/:runId`（审批门禁与 SoD 禁自批、`Canary` 放量仿真、甘特图、`Pod` 日志虚拟列表）、`/team/releases` + `:releaseId`（轻量回滚确认与 30s 止血）、`/team/workflows` 列表 + `/team/workflows/new` + `:workflowId`（条件双分支 + 试运行仿真） | `批准发布` / `拒绝变更`（必填原因）/ `409 CONFLICT` 冲突刷新与 `触发回滚` 闭环可交互；泳道/甘特图/YAML 三视图切换无状态丢失 |
-| **Phase 3：治理完善与联调上线** | Week 5–6 | 补齐 `/team/apps` + `:appId`（含 `app:secret:reveal` 审计）、`/platform/delivery`、`/platform/governance`（`OPA` 策略关闭二次确认）、`/platform/observability`（`FinOps 成本`）、`/platform/settings`、`/team/settings`；通过 `VITE_DATA_SOURCE=live` 与 `VITE_AUTH_MODE=oidc` 对接 Go 控制面 OpenAPI 3.1，可选接入 `xterm.js` + 真实 WebSocket PTY | 全 14 模块双视口检查与 WCAG 合成对比度通过；生产构建通过禁 `dev/mock` 安全断言；Console 零错误 |
+| **Phase 3：治理完善与联调上线** | Week 5–6 | 补齐 `/team/apps` + `:appId`（含 `app:secret:reveal` 审计）、`/platform/delivery`、`/platform/governance`（`OPA` 策略关闭二次确认）、`/platform/observability`（`FinOps 成本`）、`/platform/settings`、`/team/settings`；通过 `VITE_DATA_SOURCE=live` 与 `VITE_AUTH_MODE=oidc` 对接 Go 控制面 OpenAPI 3.1，可选接入 `xterm.js` + 真实 WebSocket PTY | 全 12 大业务模块 + 系统页与 `3D Component Kit` 双视口检查及 WCAG 合成对比度通过；生产构建通过 fail-closed 安全断言；Console 零错误 |

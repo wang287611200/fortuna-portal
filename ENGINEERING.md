@@ -18,7 +18,7 @@
 | :--- | :--- | :--- |
 | **构建与框架** | Vite + React 19 + TypeScript | `strict: true`、`noUncheckedIndexedAccess: true`，路径别名 `@/*` 映射至 `src/*` |
 | **样式体系** | Tailwind CSS v4（CSS-first `@theme inline`） | 禁止遗留 `tailwind.config.js` v3 配置；必须搭配 `@custom-variant dark` 绑定 `data-mode="dark"` |
-| **路由** | React Router v7 | 承载双视角路由树、`React.lazy` 懒加载、`useBlocker` 离开拦截与 URL SearchParams 同步 |
+| **路由** | React Router v7（Data Router） | **强制使用 `createBrowserRouter` + `<RouterProvider>`（禁 `<BrowserRouter>`）**，确保 `useBlocker` 正常生效；承载双视角路由树、`React.lazy` 懒加载与 URL SearchParams 同步 |
 | **基础 UI 原语** | shadcn/ui（Radix UI）+ `lucide-react` | 统一无障碍原语（焦点陷阱、`Escape` 关闭、ARIA 语义）；图标锁定 `strokeWidth={1.75}`，禁 Emoji |
 | **数据可视化** | Recharts | 通过 CSS Variables 直接联动 16 套主题；监控断点强制 `connectNulls={false}` |
 | **表格与虚拟滚动** | `@tanstack/react-table` + `@tanstack/react-virtual` | 表格排序/分面筛选/卡片降维；5,000 行 `Pod` 日志采用虚拟滚动防 Liquid Glass 抽屉卡顿 |
@@ -27,6 +27,7 @@
 | **客户端全局状态** | `zustand` + `zundo` | 托管三维主题、布局偏好、身份/角色与设计态 `PipelineIR` 撤销重做（`⌘Z` / `⌘⇧Z`） |
 | **YAML 序列化** | `yaml` | `argoCompiler.ts` 标准 AST 序列化器，严禁手工字符串拼接 `YAML` 防注入 |
 | **代码高亮与终端** | 渐进双轨（纯 DOM → 适配器预留） | Phase 0–2 使用纯 DOM 转义渲染（禁 `dangerouslySetInnerHTML`）；Phase 3 通过 `TerminalTransport` / `LogStreamTransport` 平滑接入 `xterm.js` + WebSocket PTY |
+| **字体加载** | `@fontsource-variable/inter` + `@fontsource-variable/jetbrains-mono` | **严禁外部 Google Fonts CDN**（保障企业内网与国内网络离线可用）；中文正文优先走系统原生字重字体（含 Linux `Noto Sans CJK SC` / `Source Han Sans SC` 回退） |
 | **Lint 与格式化** | ESLint 9 Flat Config + Prettier | 包含 `typescript-eslint`、`eslint-plugin-react-hooks`、`eslint-plugin-jsx-a11y`、`no-restricted-imports` 与 `eslint-config-prettier` |
 | **测试体系** | Vitest + Testing Library + `jsdom` | `@testing-library/react` + `@testing-library/user-event` 覆盖单测与关键交互测试 |
 
@@ -51,10 +52,11 @@
 2. **组织级联重置**：切换 `team` 时原子清空不隶属新团队的 `project` 与筛选参数，避免发出错配请求触发 `403 / 404`。
 3. **Tab 筛选清空**：切换二级 `tab` 时清空上一 Tab 残留的 `status / env / q / sort`。
 4. **终端防自动连接**：打开含 `?drawer=terminal&cluster=...` 的分享链接时，**禁止在首屏渲染阶段自动建立生产 PTY WebSocket 连接**，必须由用户显式点击 `连接终端` 按钮后发起连接。
+5. **`useBlocker` 精准谓词**：启用未保存离开拦截时，谓词**仅在 `pathname` 变更或 `team` / `project` 作用域变更时触发**，必须放行同路径 SearchParams 变更（如 `?drawer=config`、`?inspect=...`、`?view=yaml`），防止点击节点或切视图时误弹拦截框。
 
-### 2.3 `index.html` 防闪烁（FOUC）与 `useThemeStore` 共享契约
+### 2.3 `public/theme-init.js` 防闪烁（FOUC）与 `useThemeStore` 共享契约
 
-两者必须共享同一持久化契约，严禁使用不一致的 Zustand 默认包裹格式：
+两者必须共享同一持久化契约，严禁使用不一致的 Zustand 默认包裹格式；**防闪烁脚本必须外置为 `public/theme-init.js`（`<script src="/theme-init.js"></script>`），严禁使用内联 `<script>`**，以兼容严格 CSP（`script-src 'self'`）：
 
 - **统一 `localStorage` Key**：`fortuna.theme.v1`
 - **统一扁平 JSON 结构**：`{ "theme": "jade-peach", "mode": "light", "surface": "liquid" }`
@@ -71,7 +73,9 @@
 
 ```text
 fortuna-portal/
-├── index.html                           # 含 <html lang="zh-Hans"> 与 fortuna.theme.v1 同步脚本
+├── index.html                           # 含 <html lang="zh-Hans"> 与 <script src="/theme-init.js">
+├── public/
+│   └── theme-init.js                    # 外置同步防闪烁脚本（兼容严格 CSP，读取 fortuna.theme.v1）
 ├── scripts/
 │   ├── generate-tokens.mjs              # 从 docs/design-tokens.json 单向生成 src/styles/tokens.css
 │   └── check-tokens.mjs                 # 漂移校验、精准色值扫描、键对称与 RGBA 合成 WCAG 校验
@@ -84,7 +88,8 @@ fortuna-portal/
 │   │   ├── tokens.css                   # 自动生成只读文件，禁止手工编辑
 │   │   └── index.css                    # @import "tailwindcss" + @custom-variant dark + @theme inline
 │   ├── api/
-│   │   ├── types.generated.ts           # 由 Go 控制面 OpenAPI 3.1 生成的只读类型
+│   │   ├── types.ts                     # Phase 0–2 依据 PRODUCT.md 手写等价实体类型（过渡期契约）
+│   │   ├── types.generated.ts           # Phase 3 由 Go 控制面 OpenAPI 3.1 生成的只读类型
 │   │   ├── httpClient.ts                # 超时、401 单飞刷新、CSRF/Cookie、X-Request-Id、Idempotency-Key
 │   │   ├── pagination.ts                # 统一 PageRequest / PageResult<T> 契约
 │   │   ├── errors.ts                    # 统一 ApiError 模型（含 409 CONFLICT）与双段式中文映射
@@ -107,14 +112,15 @@ fortuna-portal/
 
 ## 三、Go 控制面 API 契约、Repository 适配层与实时流
 
-### 3.1 7 大 Repository 适配层与分页/取消契约
+### 3.1 8 大 Repository 适配层与分页/取消契约
 
-业务数据访问统一收口至以下 7 个接口，由 `VITE_DATA_SOURCE=mock | live` 在组合根切换实现（**ESLint `no-restricted-imports` 强制禁止 `src/api/repositories/mock/**` 之外任何文件直接导入 `src/mocks/**`**）：
+业务数据访问统一收口至以下 8 个接口，由 `VITE_DATA_SOURCE=mock | live` 在组合根切换实现（**ESLint `no-restricted-imports` 强制禁止 `src/api/repositories/mock/**` 之外任何文件直接导入 `src/mocks/**`**）：
 
+- `WorkspaceRepository`（顶栏 `Region / Team / Project` 上下文元数据、`/platform/settings` 与 `/team/settings` 配置）
 - `ClusterRepository`（集群纳管、`排空节点`、`重连 Argo CD`）
 - `ApplicationRepository`（应用列表、环境拓扑、配置与受控密钥查看）
-- `PipelineRepository`（`PipelineIR` CRUD、`PipelineRun` 触发、运行记录与甘特时间轴）
-- `ReleaseRepository`（发布单、`批准发布` / `拒绝变更`、`Canary` 放量、`触发回滚`）
+- `PipelineRepository`（`PipelineIR` CRUD、`PipelineRun` 触发与甘特时间轴、`/platform/delivery` 构建队列/`Argo CD` 实例/插件市场 Schema）
+- `ReleaseRepository`（发布单、`ApprovalGate` 统一按 `gateId` 承接审批/拒绝、`Canary` 放量、`触发回滚`）
 - `GovernanceRepository`（租户配额、`RBAC`、`OPA` 策略、审计日志）
 - `ObservabilityRepository`（监控指标、集中日志、告警聚合、`FinOps 成本`）
 - `WorkflowRepository`（`WorkflowDefinition` CRUD 与 `DryRun` 仿真）
@@ -142,7 +148,7 @@ export interface ApiError {
 
 | 场景 | 协议与接口 | 行为与资源约束 |
 | :--- | :--- | :--- |
-| **`Pod` 日志与运行事件** | `SSE` / `LogStreamTransport` | 支持 `Last-Event-ID` 断点续传、指数退避重连、终态中止（`401` / `403` / `EOF` 停止死循环）；采用 `rAF` / `50–100ms` 批量合帧 + **5,000 行环形缓冲** + **`@tanstack/react-virtual`** 虚拟滚动；暂停/恢复自动滚屏 |
+| **`Pod` 日志与运行事件** | `fetch` + `ReadableStream` SSE 解析 / `LogStreamTransport` | **禁止直接用原生 `EventSource`**（无法读取 `401 / 403` HTTP 状态码与自定义请求头）；支持 `Last-Event-ID` 断点续传、指数退避重连、终态中止（`401` / `403` / `EOF` 停止死循环）；采用 `rAF` / `50–100ms` 批量合帧 + **5,000 行环形缓冲** + **`@tanstack/react-virtual`** 虚拟滚动；暂停/恢复自动滚屏 |
 | **`Web Terminal` 交互** | `WebSocket` / `TerminalTransport` | 统一契约：`connect()`、`send(input)`、`resize(cols, rows)`、`onData(cb)`、`onStatusChange(cb)`、`onError(cb)`、`onClose(cb)`、`close()`；内置应用层心跳保活（防 Ingress 60s 静默断链）；Phase 0–2 由纯 DOM 仿真适配器驱动，Phase 3 接入真实 PTY + `xterm.js` |
 
 ---
@@ -152,10 +158,10 @@ export interface ApiError {
 ### 4.1 单向生成与 Tailwind CSS v4 铁律
 
 ```text
-docs/design-tokens.json (v1.1.0)
+docs/design-tokens.json (v1.1.1)
         │  npm run tokens:gen (node scripts/generate-tokens.mjs)
         ▼
-src/styles/tokens.css   （只读产物，禁止手改；选择器严格按 modes → themes → surfaces 输出）
+src/styles/tokens.css   （只读产物，禁止手改；复合选择器按 modes → themes → surfaces 输出）
         │  @import "tailwindcss";
         │  @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
         │  @theme inline { ... }
@@ -164,8 +170,9 @@ src/styles/index.css
 ```
 
 - **必须使用 `@theme inline`**：禁止静态 `@theme`，否则 `/platform/kit` 局部多主题并排预览与透明度修饰符（如 `bg-primary/15`）将发生级联失效。
-- **必须声明 `@custom-variant dark`**：强制 `dark:*` 工具类绑定 `data-mode="dark"`，不跟随操作系统偏好乱切。
-- **对称重置**：`crisp` 模式必须显式输出全部 `*Shadow` / `*Inset` 重置值（`none` 或标准细影），杜绝 `liquid → crisp` 切换残留阴影。
+- **复合选择器与局部主题隔离**：`tokens.css` 统一输出 `[data-theme="..."][data-mode="..."]` 与 `[data-surface="..."][data-mode="..."]`；`/platform/kit` 局部预览容器必须同时声明 `data-theme`、`data-mode`、`data-surface` 三属性（避免 `purple-celadon` 的 `--success*` 跨主题泄漏），业务组件优先使用语义 CSS 变量而非 `dark:*` 工具类。
+- **显式别名映射**：`generate-tokens.mjs` 显式固化 `semantic.code.surface → --surface-code` 与 `semantic.focus.color → --focus-ring`。
+- **对称重置与降级块内建**：`crisp` 模式必须显式输出全部 `*Shadow` / `*Inset` 重置值；`@supports not (backdrop-filter)` 与 `@media (prefers-reduced-transparency: reduce)` 降级块**由 `generate-tokens.mjs` 直接生成至 `tokens.css` 末尾**（引用 `l1NoBlurBg` / `l2NoBlurBg` 同权重覆盖），避免在 `index.css` 手写 `rgba()` 触发 `check:tokens` 拦截。
 
 ### 4.2 `npm run check:tokens` 四项自动门禁
 
@@ -180,8 +187,8 @@ src/styles/index.css
 
 ### 5.1 前端安全基线
 
-- **生产构建防泄漏断言**：在 `vite.config.ts` 中加入构建期检查，若执行生产构建（`vite build`）时 `VITE_AUTH_MODE=dev` 或 `VITE_DATA_SOURCE=mock` 则直接抛出错误并中止构建。
-- **环境变量启动校验**：`src/config/env.ts` 使用 `zod` 校验 `VITE_DATA_SOURCE`、`VITE_AUTH_MODE`、`VITE_API_BASE_URL`、`VITE_WS_BASE_URL`，配置缺失或非法时给出明确错误页面而非静默失败。
+- **生产构建防泄漏断言（fail-closed）**：在 `vite.config.ts` 中，仅当 `command === 'build' && mode === 'production'`（默认 `vite build`）时强制白名单校验：**必须显式满足 `VITE_DATA_SOURCE === 'live' && VITE_AUTH_MODE === 'oidc' && Boolean(VITE_API_BASE_URL)`**，空值或 `dev` / `mock` 一律中止构建；同时通过静态 `import.meta.env.VITE_DATA_SOURCE` 条件分支确保生产包 tree-shake 剔除 `src/mocks/**`。Phase 0–2 演示包显式使用 `vite build --mode demo`（非生产态）。
+- **环境变量启动校验**：`src/config/env.ts` 使用 `zod` 校验 `VITE_DATA_SOURCE`、`VITE_AUTH_MODE`、`VITE_API_BASE_URL`、`VITE_WS_BASE_URL`；`VITE_API_BASE_URL` / `VITE_WS_BASE_URL` **允许 `/` 开头的同源相对路径**（适配 K8s Ingress + HttpOnly Cookie），`mock` 模式下允许缺省。
 - **XSS 零容忍**：纯 DOM `YAML` 预览、`Pod` 日志与仿真终端**严禁使用 `dangerouslySetInnerHTML`**，一律以 React 文本节点安全渲染。
 - **YAML 防注入**：`argoCompiler.ts` 必须使用 `yaml` 库进行 AST 序列化，禁止字符串拼接用户字段。
 
@@ -204,6 +211,20 @@ src/styles/index.css
 
 双模式认证：`VITE_AUTH_MODE=dev`（免登，用户头像内置 `SRE` / `Dev` / `Tech Lead` 角色快切器）；`oidc`（生产对接 Go 控制面 SSO/OIDC）。
 
+### 5.3 视角与路由级 RBAC 访问矩阵
+
+作为 Phase 0 `AuthGuard.tsx`、`⌘K` 检索过滤与 `/403` 的唯一判定依据：
+
+| 路由 / 模块 | `SRE` | `Dev` | `Tech Lead` |
+| :--- | :---: | :---: | :---: |
+| `/platform/overview`、`/platform/observability` | 读写 / 巡检 | 只读 | 只读 |
+| `/platform/clusters`、`/platform/delivery` | 读写（含终端/排空） | 只读（无终端） | 只读（无终端） |
+| `/platform/governance` | 读写（含 `OPA` 管控） | `/403` | 只读 |
+| `/platform/settings` | 读写 | `/403` | `/403` |
+| `/platform/kit` | 访问 | 访问 | 访问 |
+| `/team/workbench`、`/team/apps`、`/team/pipelines`、`/team/releases`、`/team/workflows` | 可进入（含秘钥/回滚） | 可进入（按动作授权） | 可进入（含门禁审批） |
+| `/team/settings` | 只读 | 只读 | 读写（`team:member:manage`） |
+
 ---
 
 ## 六、构建、CI 门禁、Scripts 与三层测试
@@ -221,9 +242,10 @@ src/styles/index.css
 | `npm run build` | `tsc -b && vite build`（含生产禁 `dev/mock` 断言） | 阶段验收 / CI |
 | `npm run verify` | 串联 `check:tokens && lint && test && build` | 里程碑合并前必跑 |
 
-### 6.2 CI 与分包策略
+### 6.2 CI、忽略清单与分包策略
 
-- **CI-only 门禁**：通过 [.github/workflows/ci.yml](./.github/workflows/ci.yml) 在 `main` 分支 push 与 PR 自动执行 `npm ci` → `npm run format:check` → `npm run verify`（使用 `.nvmrc` 锁定 Node `22 LTS`，不强制安装本地 Husky）。
+- **CI-only 门禁**：通过 [.github/workflows/ci.yml](./.github/workflows/ci.yml) 在 `main` 分支 push 与 PR 自动执行（先检测 `package.json` 与 `package-lock.json`，再按 `npm ci` → `format:check` → `check:tokens` → `lint` → `test` → 注入生产占位环境变量的 `build` 分步执行，避免生产变量污染 `vitest`）；本地开发请将 `.env.example` 复制为 **`.env.development.local`**（避免污染本地 `vite build`）。
+- **Prettier / ESLint 忽略边界**：Phase 0 必须在 `.prettierignore` 与 `eslint.config.js#ignores` 中显式排除 `prototypes/`、`.agents/`、`docs/archive/`、`src/styles/tokens.css` 与 `src/api/types.generated.ts`，防止格式化工具误改自动生成的 `tokens.css` 触发 `check:tokens` 字节校验失败。
 - **分包策略**：路由级 `React.lazy` + 同构 Skeleton `Suspense`；Vite 手动拆分 `vendor-react`、`vendor-radix`、`vendor-tanstack`、`vendor-recharts`。
 
 ### 6.3 三层测试与验收门禁

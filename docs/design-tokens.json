@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "Fortuna Portal Design Tokens",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "northStar": "青瓷光学仪器 · Porcelain Optics",
     "defaults": {
       "theme": "jade-peach",
@@ -17,7 +17,7 @@
         "50": "#F6F8F8",
         "100": "#EDF1F2",
         "200": "#DCE2E5",
-        "400": "#8B959C",
+        "400": "#727D85",
         "500": "#556067",
         "700": "#465056",
         "950": "#14181A"
@@ -26,7 +26,7 @@
         "50": "#EEF2F6",
         "300": "#A8B3C4",
         "400": "#94A3B8",
-        "500": "#5E6D86",
+        "500": "#6E7E96",
         "600": "#334155",
         "700": "#243044",
         "800": "#192231",
@@ -132,11 +132,10 @@
         "50": "#FEF3F2",
         "200": "#FECDCA",
         "300": "#FCA5A5",
-        "350": "#FCA5A5",
         "400": "#F87171",
         "600": "#C93B31",
-        "700": "#A82E25",
-        "800": "#B42318",
+        "700": "#B42318",
+        "800": "#A82E25",
         "950": "#1F0807"
       },
       "cobalt": {
@@ -172,7 +171,7 @@
       "16": "64px"
     },
     "fontFamily": {
-      "sans": "'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif",
+      "sans": "'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif",
       "mono": "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
     },
     "fontSize": {
@@ -251,7 +250,7 @@
         "bgSubtle": "#EDF1F2",
         "bgHover": "rgba(20, 24, 26, 0.04)",
         "border": "#DCE2E5",
-        "borderStrong": "#8B959C",
+        "borderStrong": "#727D85",
         "textPrimary": "#14181A",
         "textSecondary": "#465056",
         "textMuted": "#556067",
@@ -293,7 +292,7 @@
         "bgSubtle": "#192231",
         "bgHover": "rgba(238, 242, 246, 0.06)",
         "border": "#243044",
-        "borderStrong": "#5E6D86",
+        "borderStrong": "#6E7E96",
         "textPrimary": "#EEF2F6",
         "textSecondary": "#A8B3C4",
         "textMuted": "#94A3B8",
@@ -507,6 +506,8 @@
           "l2CardInset": "inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(20, 24, 26, 0.03)",
           "l2TableSubrowBg": "rgba(237, 241, 242, 0.56)",
           "cardRadius": "14px",
+          "l1NoBlurBg": "rgba(255, 255, 255, 0.95)",
+          "l2NoBlurBg": "rgba(255, 255, 255, 0.96)",
           "l3CodeBg": "#0C111B"
         },
         "dark": {
@@ -534,6 +535,8 @@
           "l2CardInset": "inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.03)",
           "l2TableSubrowBg": "rgba(25, 34, 49, 0.56)",
           "cardRadius": "14px",
+          "l1NoBlurBg": "rgba(17, 23, 34, 0.95)",
+          "l2NoBlurBg": "rgba(17, 23, 34, 0.96)",
           "l3CodeBg": "#0C111B"
         }
       },
@@ -563,6 +566,8 @@
           "l2CardInset": "none",
           "l2TableSubrowBg": "#EDF1F2",
           "cardRadius": "12px",
+          "l1NoBlurBg": "#FFFFFF",
+          "l2NoBlurBg": "#FFFFFF",
           "l3CodeBg": "#0C111B"
         },
         "dark": {
@@ -590,6 +595,8 @@
           "l2CardInset": "inset 0 1px 0 rgba(255, 255, 255, 0.06)",
           "l2TableSubrowBg": "#192231",
           "cardRadius": "12px",
+          "l1NoBlurBg": "#111722",
+          "l2NoBlurBg": "#111722",
           "l3CodeBg": "#0C111B"
         }
       }
