@@ -15,6 +15,7 @@
 
 其他说明：
 
+- [docs/DEVELOPMENT_PLAN.md](./docs/DEVELOPMENT_PLAN.md)：Pre-Phase-0 三方架构终审签核、6 周 WBS 开发计划与内网构建机 6 步 CI 门禁。
 - [AGENTS.md](./AGENTS.md)：AI Agent 协作治理与工程护栏。
 - `docs/archive/`：已废弃的历史启动规范归档（仅作溯源，请勿作为实现依据）。
 - `prototypes/`：历史交互原型参考目录（详见 [prototypes/README.md](./prototypes/README.md)），禁止导入 `src/`。

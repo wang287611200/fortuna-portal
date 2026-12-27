@@ -40,7 +40,7 @@
 | 状态层 | 承载工具 | 托管内容 | 规范约束 |
 | :--- | :--- | :--- | :--- |
 | **1. URL SearchParams** | React Router + `useScopedSearchParams` | `region`、`team`、`project`、二级 `tab`、筛选（`status` / `env` / `q` / `sort`）、抽屉与视图态（`drawer` / `cluster` / `inspect` / `view`） | 支持刷新与分享复原排障现场；默认值从 URL 省略 |
-| **2. 服务端状态** | `@tanstack/react-query` | 7 大 Repository 数据（列表、详情、运行快照、审计流水） | `src/api/queryKeys.ts` 统一生成 Key；`usePipelineStore` 编辑态初始化时关闭自动 `refetchOnWindowFocus` 覆盖 |
+| **2. 服务端状态** | `@tanstack/react-query` | 8 大 Repository 数据（列表、详情、运行快照、审计流水） | `src/api/queryKeys.ts` 统一生成 Key；`usePipelineStore` 编辑态初始化时关闭自动 `refetchOnWindowFocus` 覆盖 |
 | **3. 客户端全局 / 持久状态** | `zustand`（+ `zundo`） | `useThemeStore`、`usePipelineStore`、`useLayoutStore`、`useAuthStore` | `usePipelineStore` 仅存设计态 `PipelineIR` 与 `isDirty`；切项目/流水线强制 `reset()` |
 | **4. 组件局部状态** | React `useState` / `react-hook-form` | 表单编辑态、弹层瞬时开关、临时 hover 高亮 | 禁将服务端数据或可分享筛选条件滞留在局部 `useState` |
 
@@ -94,7 +94,7 @@ fortuna-portal/
 │   │   ├── pagination.ts                # 统一 PageRequest / PageResult<T> 契约
 │   │   ├── errors.ts                    # 统一 ApiError 模型（含 409 CONFLICT）与双段式中文映射
 │   │   ├── queryKeys.ts                 # React Query Key 工厂
-│   │   ├── repositories/                # 7 大领域 Repository 接口与 mock/live 双实现
+│   │   ├── repositories/                # 8 大领域 Repository 接口与 mock/live 双实现
 │   │   └── transports/                  # LogStreamTransport (SSE) 与 TerminalTransport (WebSocket)
 │   ├── auth/
 │   │   ├── permissions.ts               # 多租户作用域 RBAC 权限点与角色矩阵
