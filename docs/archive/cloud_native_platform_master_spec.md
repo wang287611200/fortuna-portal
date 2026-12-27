@@ -1,3 +1,12 @@
+> **已废弃归档声明（Deprecated）**：本文件为项目初始化前的历史输入规范，**不再具有权威性**。请勿依据本文件或其中的旧版 Prompt / 尺寸参数进行开发。最新权威规范请以仓库根目录四件套为准：
+> - [README.md](../../README.md)
+> - [PRODUCT.md](../../PRODUCT.md)
+> - [DESIGN.md](../../DESIGN.md)
+> - [ENGINEERING.md](../../ENGINEERING.md)
+> - [docs/design-tokens.json](../design-tokens.json)
+
+---
+
 # 云原生交付平台 · 完整产品设计规范与工程交接总纲 (v2.0)
 
 > **文档说明**：本文档整合了《整体业务需求与规划 (PRD)》《信息架构与操作流程 (IA)》《前端 UI/UX 与三维主题设计规范》《方案 C 泳道核心架构》以及《Google Antigravity 工程初始化指南》。  

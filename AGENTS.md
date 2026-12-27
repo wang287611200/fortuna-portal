@@ -2,58 +2,53 @@
 
 ## 1. Project & Source of Truth
 
-- **Authoritative Spec**: `docs/cloud_native_platform_master_spec.md` (v2.0) is the single source of truth for PRD, dual-view information architecture, 3D orthogonal theme tokens, Scheme C pure-DOM swimlane `PipelineIR`, Argo Workflows YAML compiler, and the phased roadmap.
-- **Reference Prototypes**: `prototypes/` holds three standalone interactive reference files:
-  - `prototypes/CloudNativePlatform.jsx` (Platform/Team dual-view shell, overview, clusters + Web Terminal, workbench, Scheme C swimlane editor, 3D Component Kit)
-  - `prototypes/WorkflowOrchestrationPrototype.jsx` (Pipeline run `#run-482`: swimlane status, Gantt timeline, Argo YAML, release gate approval, Pod logs)
-  - `prototypes/MinimalWorkflowPrototype.jsx` (Minimalist vertical automation workflow with condition fork & simulation)
-- Never import files from `prototypes/` into `src/`. Use them as visual, data-shape, and interaction references when building production TypeScript modules.
+Fortuna Portal maintains a self-contained quartet of authoritative specifications (all cross-links use repository-relative paths):
+
+- **Product & Domain Specification**: `PRODUCT.md` is the single source of truth for product positioning, dual-view IA (`平台视角` / `团队视角`), 8 core domain entities & state machines, separated design-time `PipelineIR` / runtime `PipelineRun`, deterministic `argoproj.io/v1alpha1` compilation rules, split list/editor/system routes, cross-view safety rules, and Phase 0–3 roadmap.
+- **Design & Page Layout Specification**: `DESIGN.md` is the single source of truth for visual identity (*Porcelain Optics · 青瓷光学仪器*), L0–L3 Liquid Glass optical hierarchy, WCAG-verified 3D theme rules, CJK typography, 4px spacing grid, 4 page archetypes (`A/B/C/D`), accessibility/browser fallbacks, interaction contracts (`AlertDialog`, dirty guards, Toasts, shortcuts), Chinese-first copy, and motion.
+- **Engineering & Security Specification**: `ENGINEERING.md` is the single source of truth for the toolchain (`Node 22 LTS` via `.nvmrc`, `npm`, ESLint 9 Flat Config with `react-hooks`, `jsx-a11y`, `no-restricted-imports`, Prettier), libraries (`@tanstack/react-table`, `@tanstack/react-virtual`, `@tanstack/react-query`, Recharts, `react-hook-form` + `zod`, `yaml`), 4-tier state boundaries, `httpClient` + 7 Repositories + SSE/WebSocket dual-track transports, Token codegen & composited WCAG gate, security baselines, scoped RBAC + SoD, and 3-layer test gates.
+- **Design Tokens**: `docs/design-tokens.json` (`v1.1.0`) is the machine-readable source of truth from which `src/styles/tokens.css` is generated via `scripts/generate-tokens.mjs`.
+- **Legacy Archive & References**: `docs/archive/` and `prototypes/` are historical references only. Never treat them as authoritative specifications and never import from `prototypes/` into `src/`.
 
 ## 2. Tech Stack & Engineering Guardrails
 
-- **Core Stack**: Vite + React 19 + TypeScript (`strict`) + Tailwind CSS v4 + shadcn/ui (Radix UI) + `lucide-react` + React Router + `zustand` / `zundo` + Vitest.
-- **Up-to-date APIs**: Use the Context7 MCP (`resolve-library-id` / `query-docs`) when configuring Tailwind CSS v4 (CSS-first `@theme`), React 19, shadcn/ui, or Zustand/Zundo so no legacy v3 or deprecated APIs slip in.
-- **Zero Hardcoded Colors**: Components must not hardcode hex/rgb/hsl colors. All surfaces, borders, text, shadows, and semantic states MUST reference CSS variables from `src/styles/tokens.css`.
-- **3D Orthogonal Theme System** (applied to root via 3 independent data attributes, persisted in `localStorage`):
-  - `data-theme`: `jade-peach` (default, 翠蓝 · 十样锦), `enamel-yellow` (搪磁蓝 · 黄栗留), `cloisonne-pink` (景泰蓝 · 水红), `purple-celadon` (牵牛紫 · 瓷绿)
+- **Core Stack**: Node `22 LTS` (`.nvmrc`), `npm` (`package-lock.json`), Vite + React 19 + TypeScript (`strict`, `noUncheckedIndexedAccess`) + Tailwind CSS v4 (`@theme inline` + `@custom-variant dark`) + React Router v7 + shadcn/ui (Radix UI) + `lucide-react` + Recharts + `@tanstack/react-table` + `@tanstack/react-virtual` + `@tanstack/react-query` + `react-hook-form` + `zod` + `zustand` / `zundo` + `yaml` + ESLint 9 Flat Config + Prettier + Vitest + Testing Library.
+- **Up-to-date APIs**: Use the Context7 MCP (`resolve-library-id` / `query-docs`) when configuring Tailwind CSS v4, React 19, React Router v7, shadcn/ui, or Zustand/Zundo so no legacy v3 or deprecated APIs slip in.
+- **Tailwind v4 & Token Pipeline**: Generate `src/styles/tokens.css` strictly from `docs/design-tokens.json` (never hand-edit). Bridge variables in `src/styles/index.css` using `@theme inline` and `@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));`. Components in `src/` must not hardcode `#hex`, `rgb()`, `rgba()`, `hsl()`, or `oklch()` colors. Keep `fortuna.theme.v1` flat JSON synchronized between `index.html` FOUC script and `useThemeStore`. Run `npm run check:tokens` to enforce zero drift, surface key symmetry, collision-free `zIndex`, zero hardcoded colors, and L0/L1/L2 RGBA-composited WCAG AA contrast.
+- **Security & Fault Isolation**:
+  - Production builds (`vite build`) MUST fail if `VITE_AUTH_MODE=dev` or `VITE_DATA_SOURCE=mock`.
+  - Validate env vars with `zod` in `src/config/env.ts`; never put JWTs in SSE/WebSocket URL queries.
+  - Strictly forbid `dangerouslySetInnerHTML` for logs, YAML, or terminal output; compile Argo YAML via the `yaml` library (never raw template interpolation).
+  - Wrap root and Route/Drawer trees in dual-layer `ErrorBoundary` integrated with `QueryErrorResetBoundary`.
+  - Shared links with `?drawer=terminal` MUST NOT auto-connect PTY WebSockets without explicit user click.
+- **API, Streaming & Repository Boundaries**: Pages and hooks must never import `src/mocks/` directly (enforced via ESLint `no-restricted-imports`); access data exclusively through the 7 Repositories in `src/api/repositories/` switched by `VITE_DATA_SOURCE=mock|live`. Normalize failures (including `409 CONFLICT`) to `ApiError`. Use `LogStreamTransport` (SSE + `Last-Event-ID` + 5,000-line ring buffer + virtual list) for `Pod` logs and `TerminalTransport` (WebSocket PTY adapter with heartbeat) for `Web Terminal`.
+- **URL Ops State, High-Risk Safety & RBAC**: Manage `region`, `team`, `project`, `tab`, filters, and drawer/view state via `useScopedSearchParams` (view isolation, atomic `project` reset on `team` change, filter reset on `tab` change). Gate routes with `<AuthGuard>` and actions with `<Can permission="..." scope={...}>` (disabled with role Tooltip). Enforce tiered confirmation dialogs for `排空节点`/`关闭 OPA` (type target name + mandatory reason), `拒绝变更` (mandatory reason), `触发回滚` (lightweight confirm), and `disallowSelfApproval: true` SoD on production gates.
+- **3D Orthogonal Theme System** (`<html lang="zh-Hans">`, persisted in `fortuna.theme.v1`):
+  - `data-theme`: `jade-peach` (default), `enamel-yellow`, `cloisonne-pink`, `purple-celadon`
   - `data-mode`: `light` (default) | `dark`
-  - `data-surface`: `liquid` (default, Liquid Glass with theme-linked ambient glow & `backdrop-filter`) | `crisp` (flat 1px SaaS borders)
-  - Keep dense data tables, logs, YAML, and terminals at high opacity for legibility.
-- **Typography & Metrics**:
-  - UI copy: `Inter, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif`
-  - Technical fields (cluster ID, K8s version, Git SHA, image, YAML, terminal): `JetBrains Mono`
-  - Numbers/percentages/durations/counts: `font-variant-numeric: tabular-nums`
-  - `ResourceBar` watermarks: `< 80%` → `--primary`, `80%–89%` → `--warn-bar`, `>= 90%` → `--error`.
-- **Scheme C Swimlane Architecture**:
-  - Persist coordinate-free tree-structured `PipelineIR` (no canvas/SVG graph-layout engines like ReactFlow/X6).
-  - Compile deterministically to `argoproj.io/v1alpha1` YAML via pure functions under `src/core/workflow/` backed by Vitest unit tests.
-  - Manage undo/redo (`⌘Z` / `⌘⇧Z`) through `zustand` + `zundo`.
-- **Responsive Degradation**:
-  - Desktop (`>= 1024px`): 56px fixed top header (Platform/Team switcher, dynamic context selector, `⌘K` palette, 3D theme controls), collapsible left sidebar (`228px` → `64px`), and right slide-over Sheets (`400–520px`).
-  - Mobile (`< 1024px`): condensed header + drawer menu, floating glass capsule bottom dock (in `liquid` mode), `DataTable` → vertical cards, and horizontal swimlanes → vertical stage stack.
+  - `data-surface`: `liquid` (default, L0–L3 optical hierarchy: L0 elliptical glows over transparent `body`; L1 frosted chrome `0.60/0.62`, strong floats & Sheets `0.74/0.74`, pills `0.54/0.62` with NO nested `backdrop-filter`; L2 cards `0.72/0.68`, tables `0.82/0.78`; L3 opaque `#0C111B` code/terminal/YAML; honor `prefers-reduced-transparency`, `forced-colors`, and `@supports not (backdrop-filter)`) | `crisp` (flat 1px SaaS borders with explicit shadow resets).
+- **Typography, Spacing & Craft Floors**:
+  - UI font `'Inter', 'Noto Sans SC', ...`, min **`12px`**, no CJK italic, `line-break: strict`; `JetBrains Mono` for technical fields; `tabular-nums` for figures.
+  - Strict `4px` grid; zero `3px` left accent bars on rounded cards/toasts/alerts; `2px` `--focus-ring` on `:focus-visible`; `cubic-bezier(0.22, 1, 0.36, 1)` motion (no `transition-all`, no `wfPulseRing`, honor `prefers-reduced-motion`).
+  - Simplified Chinese primary + preserved English technical nouns, full-width punctuation, no exclamation marks or emoji icons.
+  - `ResourceBar`: `< 80%` → `--primary`, `80%–89%` → `--warn-bar`, `>= 90%` → `--error` (with icon/text redundancy for colorblindness).
+- **Scheme C Swimlane Architecture**: Separated design-time `PipelineIR` (`schemaVersion`, `revision`, `TaskStep | ApprovalStep`, `secretRef`) and runtime `PipelineRun`; pure deterministic `compileIRToArgoYAML` (DNS-1123 slugging, empty node guard, serial deps, `prevStageTails`, `suspend.duration`, `valueFrom.secretKeyRef`, `yaml` serializer); `zustand` + `zundo` history reset on project/pipeline switch with `useBlocker` dirty guard.
 
 ## 3. Multi-Skill Governance & Conflict Resolution
 
-Thirteen workspace skills are checked into `.agents/skills/`. Because several share overlapping UI guidance, follow this strict precedence and division of responsibilities:
+Thirteen workspace skills are checked into `.agents/skills/`. Follow this strict precedence:
 
-- **Precedence**: `docs/cloud_native_platform_master_spec.md` and this `AGENTS.md` override every external skill. No skill may remove or replace the 4 Chinese palettes, Light/Dark mode, Liquid Glass surface option, or the Platform/Team dual-view shell.
-- **Design & Implementation**:
-  - `ui-styling`: shadcn/ui (Radix + Tailwind CSS) components, accessible dialogs/forms/tables, utility styling.
-  - `design-system`: three-layer token structure (`primitive → semantic → component`) and CSS variable organization.
-  - `ui-ux-pro-max`: targeted local queries via `python3 .agents/skills/ui-ux-pro-max/scripts/search.py` for UX guidelines, accessibility outcomes, charts, and stack patterns.
-- **Post-Implementation Review & Polish**:
-  - `impeccable`: `audit`, `harden`, `adapt`, `polish`, `critique` (always honoring *"The brief wins"*).
-  - `unslop`: **Polish mode only** — refine spacing rhythm, CJK typography (`references/cjk.md`), icon restraint, alignment, and copy while keeping 3D tokens and Liquid Glass intact.
-- **Browser & Accessibility QA**:
-  - Use `chrome-devtools` and `a11y-debugging` (global skills) to inspect rendered desktop/mobile viewports, contrast, focus states, and console errors.
-- **Research & Docs**:
-  - `deep-research` and `research-visuals` when investigating architecture or producing standalone report visuals.
-- **Off-Scope by Default** (activate only when explicitly requested by the user):
-  - `banner-design`, `slides`, `brand`, `design`, `nano-banana-parallax`, `gemini-frontend-design`.
+- **Precedence**: `PRODUCT.md`, `DESIGN.md`, `ENGINEERING.md`, `docs/design-tokens.json`, and this `AGENTS.md` override every external skill.
+- **Script Conflict Rule**: **Never run `.agents/skills/design-system/scripts/`** (`generate-tokens.cjs` / `validate-tokens.cjs`) in place of the project's own `scripts/generate-tokens.mjs` and `scripts/check-tokens.mjs`.
+- **Design & Implementation**: `ui-styling` (shadcn/ui), `design-system` (conceptual 3-layer token guidance only), `ui-ux-pro-max` (local Python queries).
+- **Post-Implementation Review & Polish**: `impeccable` (`audit`, `harden`, `adapt`, `polish`, `critique`), `unslop` (**Polish mode only**, respecting CJK & 3D Liquid Glass tokens).
+- **Browser & Accessibility QA**: `chrome-devtools` and `a11y-debugging`.
+- **Research & Docs**: `deep-research` and `research-visuals`.
+- **Off-Scope by Default**: `banner-design`, `slides`, `brand`, `design`, `nano-banana-parallax`, `gemini-frontend-design`.
 
 ## 4. Verification & Repository Hygiene
 
-- After completing each phase or significant change, run `npm run build` (and `npm test` / Vitest once configured) and confirm zero TypeScript or bundler errors.
-- Keep `.agents/skills/`, `docs/`, `prototypes/`, and `AGENTS.md` committed to Git so the full setup migrates cleanly across development machines.
-- Do not commit secrets, `.env*` files, `node_modules/`, `dist/`, downloaded engine binaries (`.agents/skills/impeccable/scripts/bin/`), or local overrides (`.impeccable/config.local.json`).
-- Leave `.agents/hooks.json` uninstalled unless explicitly requested; `impeccable` hooks remain opt-in to avoid per-edit overhead.
+- Always use repository-relative links in Markdown specs (never machine-local `file:///Users/...` paths).
+- Run `npm run format:check && npm run verify` after each phase or significant change (once Phase 0 initializes `package.json`); CI runs the same gate via `.github/workflows/ci.yml` (CI-only, no mandatory Husky).
+- Keep `PRODUCT.md`, `DESIGN.md`, `ENGINEERING.md`, `AGENTS.md`, `README.md`, `.nvmrc`, `.env.example`, `.github/workflows/ci.yml`, `docs/design-tokens.json`, and `.agents/skills/` committed to Git.
+- Do not commit secrets, `.env*` (except `.env.example`), `node_modules/`, `dist/`, `docs/previews/`, `.agents/skills/impeccable/scripts/bin/`, `.impeccable/config.local.json`, or `.agents/hooks.json`.

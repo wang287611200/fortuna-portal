@@ -4,6 +4,12 @@ dist/
 dist-ssr/
 coverage/
 .vite/
+.vitest/
+playwright-report/
+test-results/
+blob-report/
+.eslintcache
+.prettiercache
 *.tsbuildinfo
 npm-debug.log*
 yarn-debug.log*
@@ -31,6 +37,10 @@ __pycache__/
 .impeccable/config.local.json
 .impeccable/cache/
 .agents/skills/impeccable/scripts/bin/
+.agents/hooks.json
 
 # Demolab Script Runtime Dependencies
 .agents/skills/nano-banana-parallax/scripts/node_modules/
+
+# Generated Local Preview Screenshots
+docs/previews/

@@ -1,0 +1,3132 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="jade-peach" data-mode="light" data-surface="liquid">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fortuna Portal · 工作流编排与执行原型（#run-482）</title>
+    <style>
+      /* ======================================================================
+       * 1. THREE-LAYER DESIGN TOKENS (Synced with docs/design-tokens.json)
+       *    Zero hardcoded colors allowed outside this token section.
+       * ====================================================================== */
+      :root {
+        /* Typography */
+        --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+        --text-meta: 0.75rem;         /* 12px floor */
+        --text-code: 0.75rem;         /* 12px */
+        --text-ui: 0.8125rem;         /* 13px */
+        --text-body: 0.875rem;        /* 14px */
+        --text-card-title: 0.875rem;  /* 14px */
+        --text-section: 1rem;         /* 16px */
+        --text-page-title: 1.5rem;    /* 24px */
+        --text-kpi: 1.75rem;          /* 28px */
+
+        /* 4px Spacing Grid */
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-8: 32px;
+        --space-10: 40px;
+        --space-12: 48px;
+        --space-14: 56px;
+
+        /* Radius Scale */
+        --radius-xs: 4px;
+        --radius-sm: 6px;
+        --radius-md: 8px;
+        --radius-lg: 12px;
+        --radius-glass: 14px;
+        --radius-full: 9999px;
+
+        /* Motion */
+        --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+        --duration-fast: 120ms;
+        --duration-popover: 160ms;
+        --duration-sheet: 240ms;
+        --duration-progress: 360ms;
+
+        /* Dedicated L3 Code/Terminal Palette (always opaque dark) */
+        --surface-code: #0C111B;
+        --code-border: #1E293B;
+        --code-header-bg: #111827;
+        --code-fg: #E2E8F0;
+        --code-muted: #94A3B8;
+        --code-success: #4ADE80;
+        --code-warn: #FBBF24;
+        --code-error: #FB7185;
+        --overlay-backdrop: rgba(10, 14, 20, 0.42);
+        --swatch-check: #FFFFFF;
+        --rail-dot-glow: transparent;
+      }
+
+      /* ---- Dimension 1: Light / Dark Neutral Surfaces ---- */
+      :root[data-mode="light"] {
+        --bg-canvas: #F6F8F8;
+        --bg-surface: #FFFFFF;
+        --bg-subtle: #EDF1F2;
+        --bg-hover: rgba(20, 24, 26, 0.04);
+        --border: #DCE2E5;
+        --border-strong: #8B959C;
+        --text-primary: #14181A;
+        --text-secondary: #465056;
+        --text-muted: #5E6970;
+        --success: #1F8A68;
+        --success-soft: #ECFDF5;
+        --success-border: #A7F3D0;
+        --success-text: #11664D;
+        --error: #C93B31;
+        --error-fg: #FFFFFF;
+        --error-soft: #FEF3F2;
+        --error-border: #FECDCA;
+        --error-text: #B42318;
+        --info: #1D4ED8;
+        --info-soft: #EFF6FF;
+        --info-border: #BFDBFE;
+        --info-text: #1D4ED8;
+        --neutral-soft: #EDF1F2;
+        --neutral-border: #DCE2E5;
+        --neutral-text: #465056;
+        --shadow-xs: 0 1px 2px rgba(20, 24, 26, 0.05);
+        --shadow-card: 0 1px 3px rgba(20, 24, 26, 0.04);
+        --shadow-float: 0 12px 32px -8px rgba(20, 24, 26, 0.14);
+        --scrollbar-thumb: rgba(70, 80, 86, 0.24);
+        --scrollbar-thumb-hover: rgba(70, 80, 86, 0.42);
+      }
+
+      :root[data-mode="dark"] {
+        --bg-canvas: #0A0E14;
+        --bg-surface: #111722;
+        --bg-subtle: #192231;
+        --bg-hover: rgba(238, 242, 246, 0.06);
+        --border: #243044;
+        --border-strong: #5E6D86;
+        --text-primary: #EEF2F6;
+        --text-secondary: #A8B3C4;
+        --text-muted: #7F8DA1;
+        --success: #34D399;
+        --success-soft: rgba(52, 211, 153, 0.14);
+        --success-border: rgba(52, 211, 153, 0.32);
+        --success-text: #4ADEA8;
+        --error: #F87171;
+        --error-fg: #1F0807;
+        --error-soft: rgba(248, 113, 113, 0.14);
+        --error-border: rgba(248, 113, 113, 0.35);
+        --error-text: #FCA5A5;
+        --info: #60A5FA;
+        --info-soft: rgba(96, 165, 250, 0.14);
+        --info-border: rgba(96, 165, 250, 0.35);
+        --info-text: #93C5FD;
+        --neutral-soft: #192231;
+        --neutral-border: #334155;
+        --neutral-text: #A8B3C4;
+        --shadow-xs: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        --scrollbar-thumb: rgba(168, 179, 196, 0.22);
+        --scrollbar-thumb-hover: rgba(168, 179, 196, 0.38);
+      }
+
+      /* ---- Dimension 2: 4 Chinese Traditional Palettes × Light / Dark ---- */
+      /* 1. 翠蓝 · 十样锦 (default) */
+      :root[data-theme="jade-peach"][data-mode="light"] {
+        --primary: #356F74;
+        --primary-hover: #29585C;
+        --primary-fg: #FFFFFF;
+        --primary-soft: #EAF3F4;
+        --primary-border: #BDD8DB;
+        --primary-text: #29585C;
+        --warn-bar: #C96A42;
+        --warn-soft: #FCF1EC;
+        --warn-border: #F0C3AE;
+        --warn-text: #8C4227;
+        --ambient-1: rgba(53, 111, 116, 0.22);
+        --ambient-2: rgba(246, 199, 179, 0.30);
+        --ambient-3: rgba(167, 243, 208, 0.22);
+      }
+      :root[data-theme="jade-peach"][data-mode="dark"] {
+        --primary: #5EB5BC;
+        --primary-hover: #70C2C8;
+        --primary-fg: #06191B;
+        --primary-soft: rgba(94, 181, 188, 0.16);
+        --primary-border: rgba(94, 181, 188, 0.38);
+        --primary-text: #5EB5BC;
+        --warn-bar: #F0B196;
+        --warn-soft: rgba(240, 177, 150, 0.14);
+        --warn-border: rgba(240, 177, 150, 0.35);
+        --warn-text: #F4C2AC;
+        --ambient-1: rgba(65, 131, 136, 0.34);
+        --ambient-2: rgba(246, 199, 179, 0.20);
+        --ambient-3: rgba(52, 211, 153, 0.14);
+      }
+
+      /* 2. 搪磁蓝 · 黄栗留 */
+      :root[data-theme="enamel-yellow"][data-mode="light"] {
+        --primary: #105A87;
+        --primary-hover: #0C486E;
+        --primary-fg: #FFFFFF;
+        --primary-soft: #E8F2F8;
+        --primary-border: #BDD7EB;
+        --primary-text: #0C486E;
+        --warn-bar: #BA8A00;
+        --warn-soft: #FEF8E6;
+        --warn-border: #F2D680;
+        --warn-text: #7D5600;
+        --ambient-1: rgba(16, 90, 135, 0.20);
+        --ambient-2: rgba(249, 214, 92, 0.28);
+        --ambient-3: rgba(189, 215, 235, 0.26);
+      }
+      :root[data-theme="enamel-yellow"][data-mode="dark"] {
+        --primary: #4CA1DB;
+        --primary-hover: #64B0E3;
+        --primary-fg: #061826;
+        --primary-soft: rgba(76, 161, 219, 0.16);
+        --primary-border: rgba(76, 161, 219, 0.38);
+        --primary-text: #4CA1DB;
+        --warn-bar: #F9D65C;
+        --warn-soft: rgba(249, 214, 92, 0.14);
+        --warn-border: rgba(249, 214, 92, 0.34);
+        --warn-text: #F9D65C;
+        --ambient-1: rgba(76, 161, 219, 0.32);
+        --ambient-2: rgba(249, 214, 92, 0.18);
+        --ambient-3: rgba(16, 90, 135, 0.24);
+      }
+
+      /* 3. 景泰蓝 · 水红 */
+      :root[data-theme="cloisonne-pink"][data-mode="light"] {
+        --primary: #236899;
+        --primary-hover: #1B527A;
+        --primary-fg: #FFFFFF;
+        --primary-soft: #EAF3FA;
+        --primary-border: #C0DCF0;
+        --primary-text: #1B527A;
+        --warn-bar: #C65D77;
+        --warn-soft: #FCF1F4;
+        --warn-border: #EBC0CB;
+        --warn-text: #8F2F49;
+        --ambient-1: rgba(35, 104, 153, 0.20);
+        --ambient-2: rgba(238, 198, 207, 0.32);
+        --ambient-3: rgba(192, 220, 240, 0.24);
+      }
+      :root[data-theme="cloisonne-pink"][data-mode="dark"] {
+        --primary: #5CAEE6;
+        --primary-hover: #73BCEA;
+        --primary-fg: #061929;
+        --primary-soft: rgba(92, 174, 230, 0.16);
+        --primary-border: rgba(92, 174, 230, 0.38);
+        --primary-text: #5CAEE6;
+        --warn-bar: #E8A6B6;
+        --warn-soft: rgba(232, 166, 182, 0.14);
+        --warn-border: rgba(232, 166, 182, 0.35);
+        --warn-text: #F2C6D1;
+        --ambient-1: rgba(92, 174, 230, 0.32);
+        --ambient-2: rgba(238, 198, 207, 0.20);
+        --ambient-3: rgba(35, 104, 153, 0.22);
+      }
+
+      /* 4. 牵牛紫 · 瓷绿 */
+      :root[data-theme="purple-celadon"][data-mode="light"] {
+        --primary: #4A214D;
+        --primary-hover: #38183A;
+        --primary-fg: #FFFFFF;
+        --primary-soft: #F4EEF5;
+        --primary-border: #DACCE0;
+        --primary-text: #4A214D;
+        --success: #285B47;
+        --success-soft: #EEF6F2;
+        --success-border: #C2DDD0;
+        --success-text: #285B47;
+        --warn-bar: #C28624;
+        --warn-soft: #FEF8EB;
+        --warn-border: #F5D799;
+        --warn-text: #82520B;
+        --ambient-1: rgba(74, 33, 77, 0.18);
+        --ambient-2: rgba(139, 182, 163, 0.30);
+        --ambient-3: rgba(218, 204, 224, 0.26);
+      }
+      :root[data-theme="purple-celadon"][data-mode="dark"] {
+        --primary: #C688CB;
+        --primary-hover: #D39ED7;
+        --primary-fg: #1C091E;
+        --primary-soft: rgba(198, 136, 203, 0.16);
+        --primary-border: rgba(198, 136, 203, 0.38);
+        --primary-text: #C688CB;
+        --success: #95C4B0;
+        --success-soft: rgba(149, 196, 176, 0.15);
+        --success-border: rgba(149, 196, 176, 0.35);
+        --success-text: #95C4B0;
+        --warn-bar: #F59E0B;
+        --warn-soft: rgba(245, 158, 11, 0.14);
+        --warn-border: rgba(245, 158, 11, 0.34);
+        --warn-text: #FCD34D;
+        --ambient-1: rgba(198, 136, 203, 0.28);
+        --ambient-2: rgba(139, 182, 163, 0.22);
+        --ambient-3: rgba(74, 33, 77, 0.30);
+      }
+
+      /* Palette swatch primitives (strictly for theme selector dots) */
+      :root {
+        --swatch-jade: #418388;
+        --swatch-enamel: #105A87;
+        --swatch-cloisonne: #2975A9;
+        --swatch-purple: #4A214D;
+        --focus-ring: var(--primary);
+      }
+
+      /* ---- Dimension 3: L0-L3 Optical Hierarchy (Liquid vs Crisp) ---- */
+      :root[data-surface="liquid"][data-mode="light"] {
+        --l1-bg: rgba(255, 255, 255, 0.60);
+        --l1-backdrop: blur(22px) saturate(190%);
+        --l1-border: rgba(255, 255, 255, 0.78);
+        --l1-shadow: 0 8px 28px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+        --l1-strong-bg: rgba(255, 255, 255, 0.74);
+        --l1-strong-backdrop: blur(28px) saturate(210%);
+        --l1-strong-border: rgba(255, 255, 255, 0.88);
+        --l1-strong-shadow: 0 20px 50px rgba(15, 23, 42, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+        --l1-pill-bg: rgba(255, 255, 255, 0.54);
+        --l1-pill-backdrop: blur(14px) saturate(180%);
+        --l1-pill-border: rgba(255, 255, 255, 0.78);
+        --l1-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90);
+        --l2-card-bg: rgba(255, 255, 255, 0.72);
+        --l2-card-backdrop: blur(18px) saturate(180%);
+        --l2-card-border: rgba(255, 255, 255, 0.84);
+        --l2-card-shadow: 0 6px 24px rgba(15, 23, 42, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.03);
+        --l2-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.03);
+        --l2-table-bg: rgba(255, 255, 255, 0.82);
+        --l2-table-backdrop: blur(18px) saturate(175%);
+        --l2-table-border: rgba(255, 255, 255, 0.86);
+        --l2-table-subrow-bg: rgba(237, 241, 242, 0.55);
+        --l1-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+        --card-radius: var(--radius-glass);
+      }
+      :root[data-surface="liquid"][data-mode="dark"] {
+        --l1-bg: rgba(15, 23, 42, 0.56);
+        --l1-backdrop: blur(24px) saturate(185%);
+        --l1-border: rgba(255, 255, 255, 0.12);
+        --l1-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        --l1-strong-bg: rgba(15, 23, 42, 0.72);
+        --l1-strong-backdrop: blur(28px) saturate(200%);
+        --l1-strong-border: rgba(255, 255, 255, 0.16);
+        --l1-strong-shadow: 0 22px 54px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        --l1-pill-bg: rgba(30, 41, 59, 0.52);
+        --l1-pill-backdrop: blur(14px) saturate(180%);
+        --l1-pill-border: rgba(255, 255, 255, 0.14);
+        --l1-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        --l2-card-bg: rgba(18, 25, 40, 0.66);
+        --l2-card-backdrop: blur(20px) saturate(180%);
+        --l2-card-border: rgba(255, 255, 255, 0.14);
+        --l2-card-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+        --l2-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+        --l2-table-bg: rgba(17, 23, 34, 0.78);
+        --l2-table-backdrop: blur(20px) saturate(175%);
+        --l2-table-border: rgba(255, 255, 255, 0.14);
+        --l2-table-subrow-bg: rgba(25, 34, 49, 0.55);
+        --l1-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        --card-radius: var(--radius-glass);
+      }
+      :root[data-surface="crisp"] {
+        --l1-bg: var(--bg-surface);
+        --l1-backdrop: none;
+        --l1-border: var(--border);
+        --l1-shadow: none;
+        --l1-strong-bg: var(--bg-surface);
+        --l1-strong-backdrop: none;
+        --l1-strong-border: var(--border);
+        --l1-strong-shadow: var(--shadow-float);
+        --l1-pill-bg: var(--bg-subtle);
+        --l1-pill-backdrop: none;
+        --l1-pill-border: var(--border);
+        --l1-pill-shadow: none;
+        --l2-card-bg: var(--bg-surface);
+        --l2-card-backdrop: none;
+        --l2-card-border: var(--border);
+        --l2-card-shadow: var(--shadow-card);
+        --l2-card-inset: 0 0 0 0 transparent;
+        --l2-table-bg: var(--bg-surface);
+        --l2-table-backdrop: none;
+        --l2-table-border: var(--border);
+        --l2-table-subrow-bg: var(--bg-subtle);
+        --l1-highlight: none;
+        --card-radius: var(--radius-lg);
+      }
+
+      /* ======================================================================
+       * 2. BASE, CJK TYPOGRAPHY, BROWSER CHROME & ACCESSIBILITY
+       * ====================================================================== */
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: var(--bg-canvas);
+      }
+
+      body {
+        position: relative;
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        font-family: var(--font-sans);
+        font-size: 16px;
+        background-color: transparent;
+        color: var(--text-primary);
+        line-break: strict;
+        overflow-x: clip;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      :root[data-surface="liquid"] body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-image:
+          radial-gradient(at 8% 12%, var(--ambient-1) 0px, transparent 52%),
+          radial-gradient(at 92% 16%, var(--ambient-2) 0px, transparent 50%),
+          radial-gradient(at 50% 88%, var(--ambient-3) 0px, transparent 55%);
+      }
+
+      ::selection {
+        background-color: var(--primary-soft);
+        color: var(--text-primary);
+      }
+
+      input, textarea, select {
+        font-family: inherit;
+        color: var(--text-primary);
+        caret-color: var(--primary);
+      }
+
+      button {
+        font-family: inherit;
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) transparent;
+      }
+      *::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      *::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      *::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb);
+        border-radius: var(--radius-full);
+      }
+      *::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+      }
+      .tnum {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Calm pulse ONLY for genuinely running status dot (no wfPulseRing halo) */
+      @keyframes statusDotBreath {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+      .dot-running {
+        animation: statusDotBreath 1.5s ease-in-out infinite;
+      }
+
+      @keyframes spinIcon {
+        to { transform: rotate(360deg); }
+      }
+      .icon-spin {
+        animation: spinIcon 1.2s linear infinite;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      /* ======================================================================
+       * 3. APP SHELL: L1 HEADER (56px) + L2 TELEMETRY BAR
+       * ====================================================================== */
+      .app-shell {
+        position: relative;
+        z-index: 1;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .top-header {
+        position: relative;
+        z-index: 30;
+        height: var(--space-14);
+        padding: 0 var(--space-4);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        background-color: var(--l1-bg);
+        backdrop-filter: var(--l1-backdrop);
+        -webkit-backdrop-filter: var(--l1-backdrop);
+        border-bottom: 1px solid var(--l1-border);
+        box-shadow: var(--l1-shadow);
+        flex-shrink: 0;
+      }
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius-md);
+        background-color: var(--primary);
+        color: var(--primary-fg);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: var(--text-body);
+        flex-shrink: 0;
+      }
+
+      .header-meta {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+
+      .breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-size: var(--text-meta);
+        line-height: 1.3;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .breadcrumb svg {
+        width: 12px;
+        height: 12px;
+        flex-shrink: 0;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      .page-title-inline {
+        margin: 0;
+        font-size: var(--text-body);
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .header-controls {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-shrink: 0;
+      }
+
+      /* Segmented Control (L1 Glass Pill) */
+      .segmented {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border-radius: var(--radius-full);
+        background-color: var(--l1-pill-bg);
+        backdrop-filter: var(--l1-pill-backdrop);
+        -webkit-backdrop-filter: var(--l1-pill-backdrop);
+        border: 1px solid var(--l1-pill-border);
+        box-shadow: var(--l1-pill-shadow);
+      }
+
+      .seg-btn {
+        height: 28px;
+        padding: 0 var(--space-3);
+        border: 0;
+        border-radius: var(--radius-full);
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: var(--text-meta);
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color var(--duration-fast) var(--ease-standard),
+                    color var(--duration-fast) var(--ease-standard);
+      }
+      .seg-btn:hover {
+        color: var(--text-primary);
+      }
+      .seg-btn[aria-selected="true"] {
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+        box-shadow: var(--shadow-xs);
+        font-weight: 600;
+      }
+      .seg-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+
+      /* Palette Switcher (L1 Glass Pill) */
+      .palette-group {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        padding: 4px var(--space-2);
+        height: 32px;
+        border-radius: var(--radius-full);
+        background-color: var(--l1-pill-bg);
+        backdrop-filter: var(--l1-pill-backdrop);
+        -webkit-backdrop-filter: var(--l1-pill-backdrop);
+        border: 1px solid var(--l1-pill-border);
+        box-shadow: var(--l1-pill-shadow);
+      }
+
+      .swatch-btn {
+        width: 18px;
+        height: 18px;
+        border-radius: var(--radius-full);
+        border: 1px solid transparent;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform var(--duration-fast) var(--ease-standard),
+                    box-shadow var(--duration-fast) var(--ease-standard);
+      }
+      .swatch-btn:hover {
+        transform: scale(1.06);
+      }
+      .swatch-btn[aria-pressed="true"] {
+        box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 3px var(--border-strong);
+      }
+      .swatch-btn[data-palette="jade-peach"] { background-color: var(--swatch-jade); }
+      .swatch-btn[data-palette="enamel-yellow"] { background-color: var(--swatch-enamel); }
+      .swatch-btn[data-palette="cloisonne-pink"] { background-color: var(--swatch-cloisonne); }
+      .swatch-btn[data-palette="purple-celadon"] { background-color: var(--swatch-purple); }
+      .swatch-btn svg {
+        width: 11px;
+        height: 11px;
+        color: var(--swatch-check);
+      }
+
+      /* ======================================================================
+       * 4. BUTTONS, BADGES & INPUTS (Full 7-state discipline)
+       * ====================================================================== */
+      .btn {
+        height: 36px;
+        padding: 0 var(--space-4);
+        border-radius: var(--radius-md);
+        border: 1px solid transparent;
+        font-size: var(--text-ui);
+        font-weight: 500;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard),
+                    border-color var(--duration-fast) var(--ease-standard),
+                    color var(--duration-fast) var(--ease-standard),
+                    transform var(--duration-fast) var(--ease-standard),
+                    opacity var(--duration-fast) var(--ease-standard);
+      }
+      .btn:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+
+      .btn-sm {
+        height: 32px;
+        padding: 0 var(--space-3);
+        font-size: var(--text-meta);
+        gap: var(--space-1);
+      }
+      .btn-sm svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .btn-icon {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+      }
+
+      .btn-primary {
+        background-color: var(--primary);
+        color: var(--primary-fg);
+      }
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--primary-hover);
+      }
+
+      .btn-secondary {
+        background-color: var(--primary-soft);
+        border-color: var(--primary-border);
+        color: var(--primary-text);
+      }
+      .btn-secondary:hover:not(:disabled) {
+        border-color: var(--primary);
+      }
+
+      .btn-outline {
+        background-color: var(--bg-surface);
+        border-color: var(--border);
+        color: var(--text-primary);
+      }
+      .btn-outline:hover:not(:disabled) {
+        background-color: var(--bg-hover);
+        border-color: var(--border-strong);
+      }
+
+      .btn-ghost {
+        background-color: transparent;
+        color: var(--text-secondary);
+      }
+      .btn-ghost:hover:not(:disabled) {
+        background-color: var(--bg-hover);
+        color: var(--text-primary);
+      }
+
+      .btn-destructive {
+        background-color: var(--error);
+        color: var(--error-fg);
+      }
+      .btn-destructive:hover:not(:disabled) {
+        opacity: 0.9;
+      }
+
+      .btn-surface-active {
+        background-color: var(--primary-soft);
+        border-color: var(--primary-border);
+        color: var(--primary-text);
+      }
+
+      /* Status Badge (minimum 12px, full 1px border, 6px dot) */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        padding: 2px var(--space-2);
+        border-radius: var(--radius-full);
+        border: 1px solid var(--neutral-border);
+        background-color: var(--neutral-soft);
+        color: var(--neutral-text);
+        font-size: var(--text-meta);
+        font-weight: 500;
+        line-height: 1.4;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .badge-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: var(--radius-full);
+        flex-shrink: 0;
+        background-color: var(--text-muted);
+      }
+
+      .badge[data-tone="success"] {
+        background-color: var(--success-soft);
+        border-color: var(--success-border);
+        color: var(--success-text);
+      }
+      .badge[data-tone="success"] .badge-dot { background-color: var(--success); }
+
+      .badge[data-tone="running"] {
+        background-color: var(--primary-soft);
+        border-color: var(--primary-border);
+        color: var(--primary-text);
+      }
+      .badge[data-tone="running"] .badge-dot { background-color: var(--primary); }
+
+      .badge[data-tone="warning"] {
+        background-color: var(--warn-soft);
+        border-color: var(--warn-border);
+        color: var(--warn-text);
+      }
+      .badge[data-tone="warning"] .badge-dot { background-color: var(--warn-bar); }
+
+      .badge[data-tone="error"] {
+        background-color: var(--error-soft);
+        border-color: var(--error-border);
+        color: var(--error-text);
+      }
+      .badge[data-tone="error"] .badge-dot { background-color: var(--error); }
+
+      .badge[data-tone="pending"] {
+        background-color: var(--neutral-soft);
+        border-color: var(--neutral-border);
+        color: var(--neutral-text);
+      }
+      .badge[data-tone="pending"] .badge-dot { background-color: var(--text-muted); }
+
+      .tag-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px var(--space-2);
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background-color: var(--bg-subtle);
+        color: var(--text-secondary);
+        font-size: var(--text-meta);
+        font-weight: 500;
+        line-height: 1.4;
+        white-space: nowrap;
+      }
+      .tag-chip[data-tone="warning"] {
+        background-color: var(--warn-soft);
+        border-color: var(--warn-border);
+        color: var(--warn-text);
+      }
+      .tag-chip[data-tone="success"] {
+        background-color: var(--success-soft);
+        border-color: var(--success-border);
+        color: var(--success-text);
+      }
+      .tag-chip[data-tone="running"] {
+        background-color: var(--primary-soft);
+        border-color: var(--primary-border);
+        color: var(--primary-text);
+      }
+
+      /* ======================================================================
+       * 5. RUN TELEMETRY BAR & WORKSPACE CONTEXT HEADER
+       * ====================================================================== */
+      .context-band {
+        padding: var(--space-4) var(--space-6);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        flex-shrink: 0;
+      }
+
+      .page-heading-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-4);
+        flex-wrap: wrap;
+      }
+
+      .page-title {
+        margin: 0;
+        font-size: var(--text-page-title);
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+
+      .page-subtitle {
+        margin: var(--space-1) 0 0;
+        font-size: var(--text-body);
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .telemetry-card {
+        display: grid;
+        grid-template-columns: 160px 1fr 220px 220px auto;
+        gap: var(--space-4);
+        align-items: center;
+        padding: var(--space-4) var(--space-5);
+        border-radius: var(--card-radius);
+        background-color: var(--l2-card-bg);
+        backdrop-filter: var(--l2-card-backdrop);
+        -webkit-backdrop-filter: var(--l2-card-backdrop);
+        border: 1px solid var(--l2-card-border);
+        box-shadow: var(--l2-card-shadow);
+      }
+
+      .telemetry-item {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+      }
+
+      .telemetry-label {
+        font-size: var(--text-meta);
+        line-height: 1.4;
+        color: var(--text-muted);
+      }
+
+      .telemetry-value {
+        font-size: var(--text-body);
+        font-weight: 600;
+        line-height: 1.4;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .progress-inline {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+      }
+
+      .progress-track {
+        flex: 1;
+        min-width: 80px;
+        max-width: 180px;
+        height: 6px;
+        border-radius: var(--radius-xs);
+        background-color: var(--bg-subtle);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        border-radius: var(--radius-xs);
+        background-color: var(--primary);
+        transition: width var(--duration-progress) var(--ease-standard),
+                    background-color var(--duration-fast) var(--ease-standard);
+      }
+      .progress-fill[data-tone="error"] { background-color: var(--error); }
+      .progress-fill[data-tone="success"] { background-color: var(--success); }
+
+      .telemetry-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        justify-content: flex-end;
+      }
+
+      /* ======================================================================
+       * 6. SCHEME C: PURE-DOM SWIMLANE CANVAS (100% Full Width)
+       * ====================================================================== */
+      .workspace-main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      #view-swimlane {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      .swimlane-board {
+        flex: 1;
+        display: flex;
+        align-items: stretch;
+        overflow-x: auto;
+        border-top: 1px solid var(--border);
+        min-height: 440px;
+      }
+
+      .stage-col {
+        position: relative;
+        flex-shrink: 0;
+        padding: var(--space-5) var(--space-4) var(--space-5);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+      }
+      .stage-col-source { width: 232px; }
+      .stage-col-build { width: 432px; }
+      .stage-col-gate { width: 256px; }
+      .stage-col-deploy { width: 392px; }
+      .stage-col-add {
+        flex: 1;
+        min-width: 120px;
+        border-right: 0;
+      }
+
+      .stage-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        min-height: 24px;
+      }
+
+      .stage-title-group {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      .stage-index {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 var(--space-2);
+        height: 20px;
+        border-radius: var(--radius-sm);
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border);
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stage-name {
+        font-size: var(--text-card-title);
+        font-weight: 600;
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+
+      .stage-meta {
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .branches-stack {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+      }
+
+      .branch-row {
+        display: flex;
+        align-items: center;
+      }
+
+      .branch-label {
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+        margin-bottom: var(--space-2);
+      }
+
+      .branch-block {
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* L2 Optical Glass Card (Zero 3px left accent bars, full 1px rim + inset highlight) */
+      .node-card {
+        position: relative;
+        width: 188px;
+        padding: var(--space-3);
+        border-radius: var(--card-radius);
+        background-color: var(--l2-card-bg);
+        backdrop-filter: var(--l2-card-backdrop);
+        -webkit-backdrop-filter: var(--l2-card-backdrop);
+        border: 1px solid var(--l2-card-border);
+        box-shadow: var(--l2-card-shadow);
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: border-color var(--duration-fast) var(--ease-standard),
+                    background-color var(--duration-fast) var(--ease-standard),
+                    box-shadow var(--duration-fast) var(--ease-standard);
+      }
+      .node-card:hover {
+        border-color: var(--border-strong);
+      }
+      .node-card[data-selected="true"] {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 2px var(--primary-soft), var(--l2-card-inset);
+      }
+      .node-card[data-status="waiting-approval"] {
+        border-color: var(--warn-border);
+        box-shadow: var(--l2-card-shadow);
+      }
+      .node-card[data-status="running"] {
+        border-color: var(--primary-border);
+      }
+      .node-card[data-status="failed"] {
+        border-color: var(--error-border);
+      }
+      .node-card-wide {
+        width: 100%;
+      }
+      .node-card-deploy {
+        width: 168px;
+      }
+
+      .node-top {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      .node-icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .node-icon[data-status="succeeded"] { color: var(--success); }
+      .node-icon[data-status="running"] { color: var(--primary); }
+      .node-icon[data-status="warning"],
+      .node-icon[data-status="waiting-approval"] { color: var(--warn-bar); }
+      .node-icon[data-status="failed"] { color: var(--error); }
+      .node-icon[data-status="pending"] { color: var(--text-muted); }
+
+      .node-name {
+        font-size: var(--text-ui);
+        font-weight: 600;
+        line-height: 1.4;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 1;
+      }
+
+      .node-cmd {
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        line-height: 1.4;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .node-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        min-height: 22px;
+      }
+
+      .node-duration {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .node-duration svg {
+        width: 12px;
+        height: 12px;
+        flex-shrink: 0;
+      }
+
+      .node-desc {
+        margin: 0;
+        font-size: var(--text-meta);
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .gate-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-2);
+        padding-top: var(--space-3);
+        border-top: 1px solid var(--border);
+      }
+
+      .serial-connector {
+        width: var(--space-5);
+        height: 1px;
+        background-color: var(--border-strong);
+        flex-shrink: 0;
+      }
+      .serial-connector[data-active="true"] {
+        background-color: var(--primary);
+      }
+
+      .source-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        padding-top: var(--space-3);
+        border-top: 1px solid var(--border);
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+      }
+
+      /* Axis "+" button: 24x24px, rounded-sm (6px), no scale-110 */
+      .axis-add-btn {
+        position: absolute;
+        top: 88px;
+        right: -12px;
+        z-index: 10;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background-color: var(--bg-surface);
+        color: var(--text-secondary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: var(--shadow-xs);
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard),
+                    border-color var(--duration-fast) var(--ease-standard),
+                    color var(--duration-fast) var(--ease-standard);
+      }
+      .axis-add-btn:hover {
+        background-color: var(--primary);
+        border-color: var(--primary);
+        color: var(--primary-fg);
+      }
+      .axis-add-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .dashed-add-btn {
+        height: 40px;
+        width: 100%;
+        padding: 0 var(--space-3);
+        border-radius: var(--card-radius);
+        border: 1px dashed var(--border-strong);
+        background-color: var(--l1-pill-bg);
+        backdrop-filter: var(--l1-pill-backdrop);
+        -webkit-backdrop-filter: var(--l1-pill-backdrop);
+        color: var(--text-secondary);
+        font-size: var(--text-ui);
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard),
+                    border-color var(--duration-fast) var(--ease-standard),
+                    color var(--duration-fast) var(--ease-standard);
+      }
+      .dashed-add-btn:hover {
+        background-color: var(--bg-hover);
+        border-color: var(--primary);
+        color: var(--primary-text);
+      }
+      .dashed-add-btn svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .dashed-add-col {
+        height: 112px;
+        width: 100%;
+        flex-direction: column;
+        padding: var(--space-3);
+        font-size: var(--text-meta);
+        text-align: center;
+        line-height: 1.4;
+      }
+
+      /* Operational Note Strip under swimlane columns (replaces 3px alert bars) */
+      .policy-notice {
+        padding: var(--space-3);
+        border-radius: var(--radius-md);
+        border: 1px solid var(--warn-border);
+        background-color: var(--warn-soft);
+        color: var(--warn-text);
+        font-size: var(--text-meta);
+        line-height: 1.5;
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space-2);
+      }
+      .policy-notice svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+
+      /* Subtle legend at bottom of canvas */
+      .canvas-legend {
+        padding: var(--space-3) var(--space-6);
+        border-top: 1px solid var(--l1-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-4);
+        flex-wrap: wrap;
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+        background-color: var(--l1-bg);
+        backdrop-filter: var(--l1-backdrop);
+        -webkit-backdrop-filter: var(--l1-backdrop);
+        box-shadow: var(--l1-highlight);
+      }
+      .legend-items {
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        flex-wrap: wrap;
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .legend-swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: var(--radius-full);
+      }
+
+      /* ======================================================================
+       * 7. GANTT TIMELINE VIEW (L2 DataTable opacity >= 96%)
+       * ====================================================================== */
+      .panel-container {
+        width: 100%;
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 0 var(--space-6) var(--space-8);
+      }
+
+      .gantt-card {
+        border-radius: var(--card-radius);
+        background-color: var(--l2-table-bg);
+        backdrop-filter: var(--l2-table-backdrop);
+        -webkit-backdrop-filter: var(--l2-table-backdrop);
+        border: 1px solid var(--l2-table-border);
+        box-shadow: var(--l2-card-shadow);
+        overflow: hidden;
+      }
+
+      .gantt-header {
+        padding: var(--space-4) var(--space-5);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-4);
+      }
+
+      .gantt-title {
+        margin: 0;
+        font-size: var(--text-section);
+        font-weight: 600;
+      }
+
+      .gantt-scale-row {
+        display: grid;
+        grid-template-columns: 260px 1fr 180px;
+        gap: var(--space-4);
+        align-items: center;
+        height: 36px;
+        padding: 0 var(--space-5);
+        background-color: var(--l2-table-subrow-bg);
+        border-bottom: 1px solid var(--border);
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+      }
+
+      .gantt-ticks {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .gantt-row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 260px 1fr 180px;
+        gap: var(--space-4);
+        align-items: center;
+        min-height: 52px;
+        padding: var(--space-2) var(--space-5);
+        border: 0;
+        border-bottom: 1px solid var(--border);
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard);
+      }
+      .gantt-row:last-child {
+        border-bottom: 0;
+      }
+      .gantt-row:hover {
+        background-color: var(--bg-hover);
+      }
+
+      .gantt-step-info {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+      .gantt-step-name {
+        font-size: var(--text-ui);
+        font-weight: 600;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .gantt-step-stage {
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+      }
+
+      .gantt-track {
+        position: relative;
+        height: 24px;
+        border-radius: var(--radius-xs);
+        background-color: var(--bg-subtle);
+        overflow: hidden;
+      }
+      .gantt-bar {
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        border-radius: var(--radius-xs);
+        background-color: var(--border-strong);
+        transition: opacity var(--duration-fast) var(--ease-standard);
+      }
+      .gantt-bar[data-status="succeeded"] { background-color: var(--success); }
+      .gantt-bar[data-status="running"] { background-color: var(--primary); }
+      .gantt-bar[data-status="warning"],
+      .gantt-bar[data-status="waiting-approval"] { background-color: var(--warn-bar); }
+      .gantt-bar[data-status="failed"] { background-color: var(--error); }
+
+      .gantt-meta {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-3);
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ======================================================================
+       * 8. L3 OPAQUE CODE & TERMINAL SURFACE (#0C111B, no backdrop-filter)
+       * ====================================================================== */
+      .yaml-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        margin-bottom: var(--space-3);
+        font-size: var(--text-ui);
+      }
+
+      .code-surface {
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--code-border);
+        background-color: var(--surface-code);
+        color: var(--code-fg);
+        overflow: hidden;
+      }
+
+      .code-header {
+        padding: var(--space-2) var(--space-4);
+        border-bottom: 1px solid var(--code-border);
+        background-color: var(--code-header-bg);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        color: var(--code-muted);
+      }
+
+      .code-body {
+        margin: 0;
+        padding: var(--space-4);
+        font-family: var(--font-mono);
+        font-size: var(--text-code);
+        line-height: 1.6;
+        overflow-x: auto;
+        white-space: pre;
+      }
+
+      .log-line {
+        font-family: var(--font-mono);
+        font-size: var(--text-code);
+        line-height: 1.65;
+        color: var(--code-fg);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .log-line[data-level="ok"] { color: var(--code-success); }
+      .log-line[data-level="warn"] { color: var(--code-warn); }
+      .log-line[data-level="error"] { color: var(--code-error); }
+      .log-line[data-level="muted"] { color: var(--code-muted); }
+
+      /* ======================================================================
+       * 9. INSPECTOR SHEET (520px right slide-over, L2 opaque body)
+       * ====================================================================== */
+      .sheet-root {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        justify-content: flex-end;
+      }
+      .sheet-root[hidden] {
+        display: none;
+      }
+
+      .sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        background-color: var(--overlay-backdrop);
+      }
+
+      .sheet-panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1;
+        width: 100%;
+        max-width: 520px;
+        display: flex;
+        flex-direction: column;
+        background-color: var(--l1-strong-bg);
+        backdrop-filter: var(--l1-strong-backdrop);
+        -webkit-backdrop-filter: var(--l1-strong-backdrop);
+        border-left: 1px solid var(--l1-strong-border);
+        box-shadow: var(--l1-strong-shadow);
+      }
+
+      .sheet-header {
+        padding: var(--space-4) var(--space-5);
+        border-bottom: 1px solid var(--border);
+        background-color: transparent;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-3);
+      }
+
+      .sheet-title-wrap {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+      }
+
+      .sheet-title-line {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+      }
+
+      .sheet-title {
+        margin: 0;
+        font-size: var(--text-section);
+        font-weight: 600;
+        line-height: 1.4;
+      }
+
+      .sheet-subtitle {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sheet-tabs {
+        padding: var(--space-3) var(--space-5);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .sheet-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: var(--space-5);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+      }
+
+      .sheet-footer {
+        padding: var(--space-3) var(--space-5);
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+      }
+
+      .approval-box {
+        padding: var(--space-4);
+        border-radius: var(--radius-md);
+        border: 1px solid var(--warn-border);
+        background-color: var(--warn-soft);
+        color: var(--warn-text);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+      }
+      .approval-box-title {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--text-body);
+        font-weight: 600;
+      }
+      .approval-box-desc {
+        margin: 0;
+        font-size: var(--text-ui);
+        line-height: 1.6;
+      }
+      .approval-box-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+      }
+      .field-label {
+        font-size: var(--text-meta);
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+      .field-input, .field-textarea {
+        width: 100%;
+        padding: 0 var(--space-3);
+        height: 36px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background-color: var(--bg-surface);
+        font-size: var(--text-ui);
+        transition: border-color var(--duration-fast) var(--ease-standard);
+      }
+      .field-input:hover, .field-textarea:hover {
+        border-color: var(--border-strong);
+      }
+      .field-textarea {
+        height: auto;
+        padding: var(--space-2) var(--space-3);
+        font-family: var(--font-mono);
+        font-size: var(--text-code);
+        line-height: 1.6;
+        resize: vertical;
+      }
+      .field-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-3);
+      }
+
+      .artifact-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-3);
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background-color: var(--bg-surface);
+      }
+      .artifact-name {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+        font-family: var(--font-mono);
+        font-size: var(--text-meta);
+        color: var(--text-primary);
+      }
+
+      /* ======================================================================
+       * 10. TOAST NOTIFICATION (Full 1px border, zero 3px left bar)
+       * ====================================================================== */
+      .toast {
+        position: fixed;
+        right: var(--space-5);
+        bottom: var(--space-5);
+        z-index: 60;
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md);
+        border: 1px solid var(--l1-strong-border);
+        background-color: var(--l1-strong-bg);
+        backdrop-filter: var(--l1-strong-backdrop);
+        -webkit-backdrop-filter: var(--l1-strong-backdrop);
+        box-shadow: var(--l1-strong-shadow);
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--text-ui);
+        font-weight: 500;
+        color: var(--text-primary);
+      }
+      .toast[data-tone="warning"] {
+        border-color: var(--warn-border);
+        background-color: var(--warn-soft);
+        color: var(--warn-text);
+      }
+      .toast[data-tone="success"] {
+        border-color: var(--success-border);
+        background-color: var(--success-soft);
+        color: var(--success-text);
+      }
+      .toast[hidden] {
+        display: none;
+      }
+
+      /* ======================================================================
+       * 11. MOBILE RESPONSIVE DEGRADATION (< 1024px)
+       * ====================================================================== */
+      .mobile-dock {
+        display: none;
+      }
+
+      @media (max-width: 1023px) {
+        .desktop-only {
+          display: none !important;
+        }
+        .context-band {
+          padding: var(--space-4) var(--space-4) var(--space-3);
+        }
+        .telemetry-card {
+          grid-template-columns: 1fr 1fr;
+          padding: var(--space-4);
+        }
+        .telemetry-actions {
+          grid-column: 1 / -1;
+          justify-content: flex-start;
+        }
+        .swimlane-board {
+          flex-direction: column;
+          overflow-x: visible;
+          padding-bottom: 88px;
+        }
+        .stage-col,
+        .stage-col-source,
+        .stage-col-build,
+        .stage-col-gate,
+        .stage-col-deploy,
+        .stage-col-add {
+          width: 100%;
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+          padding: var(--space-4) var(--space-4) var(--space-6);
+        }
+        .branch-row {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--space-2);
+        }
+        .node-card,
+        .node-card-deploy {
+          width: 100%;
+        }
+        .serial-connector {
+          width: 1px;
+          height: var(--space-4);
+          margin: 0 auto;
+        }
+        .axis-add-btn {
+          top: auto;
+          right: auto;
+          bottom: -12px;
+          left: 50%;
+          transform: translateX(-50%);
+        }
+        .gantt-scale-row {
+          display: none;
+        }
+        .gantt-row {
+          grid-template-columns: 1fr;
+          gap: var(--space-2);
+        }
+        .gantt-meta {
+          justify-content: space-between;
+        }
+        .mobile-dock {
+          position: fixed;
+          left: var(--space-3);
+          right: var(--space-3);
+          bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+          height: var(--space-14);
+          padding: 0 var(--space-3);
+          border-radius: var(--radius-full);
+          border: 1px solid var(--l1-border);
+          background-color: var(--l1-bg);
+          backdrop-filter: var(--l1-backdrop);
+          -webkit-backdrop-filter: var(--l1-backdrop);
+          box-shadow: var(--shadow-float), var(--l1-highlight);
+          display: flex;
+          align-items: center;
+          justify-content: space-around;
+          z-index: 30;
+        }
+        .dock-btn {
+          height: 44px;
+          padding: 0 var(--space-3);
+          border: 0;
+          border-radius: var(--radius-full);
+          background: transparent;
+          color: var(--text-muted);
+          font-size: var(--text-meta);
+          font-weight: 500;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          cursor: pointer;
+        }
+        .dock-btn[aria-selected="true"] {
+          color: var(--primary-text);
+          font-weight: 600;
+        }
+        .dock-btn svg {
+          width: 16px;
+          height: 16px;
+        }
+        .canvas-legend {
+          padding-bottom: 84px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- ==================== L1 TOP HEADER (56px Optical Glass) ==================== -->
+      <header class="top-header">
+        <div class="header-left">
+          <div class="brand-mark" aria-hidden="true">F</div>
+          <div class="header-meta">
+            <div class="breadcrumb desktop-only">
+              <span>交付引擎</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span>流水线</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="mono tnum">#run-482</span>
+            </div>
+            <div class="title-row">
+              <span class="page-title-inline mono">order-service-release-v3.2</span>
+              <span id="header-status-badge" class="badge desktop-only" data-tone="warning">
+                <span class="badge-dot"></span><span>待审批</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center View Switcher (Desktop) -->
+        <div class="segmented desktop-only" role="tablist" aria-label="视图切换">
+          <button type="button" class="seg-btn" role="tab" data-view="swimlane" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+            泳道编排
+          </button>
+          <button type="button" class="seg-btn" role="tab" data-view="timeline" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg>
+            执行时间轴
+          </button>
+          <button type="button" class="seg-btn" role="tab" data-view="yaml" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Argo YAML
+          </button>
+        </div>
+
+        <!-- Right Controls: Reset + 3D Theme Controls -->
+        <div class="header-controls">
+          <button type="button" id="btn-reset" class="btn btn-outline btn-sm desktop-only">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            重置运行
+          </button>
+
+          <div class="palette-group desktop-only" role="group" aria-label="切换国风色系">
+            <button type="button" class="swatch-btn" data-palette="jade-peach" title="翠蓝 · 十样锦" aria-label="翠蓝 · 十样锦" aria-pressed="true"></button>
+            <button type="button" class="swatch-btn" data-palette="enamel-yellow" title="搪磁蓝 · 黄栗留" aria-label="搪磁蓝 · 黄栗留" aria-pressed="false"></button>
+            <button type="button" class="swatch-btn" data-palette="cloisonne-pink" title="景泰蓝 · 水红" aria-label="景泰蓝 · 水红" aria-pressed="false"></button>
+            <button type="button" class="swatch-btn" data-palette="purple-celadon" title="牵牛紫 · 瓷绿" aria-label="牵牛紫 · 瓷绿" aria-pressed="false"></button>
+          </div>
+
+          <button type="button" id="btn-surface" class="btn btn-sm btn-surface-active desktop-only" aria-label="切换光学材质">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span id="surface-label">液态玻璃</span>
+          </button>
+
+          <button type="button" id="btn-mode" class="btn btn-outline btn-icon" aria-label="切换深色模式" title="切换明暗模式">
+            <svg id="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== CONTEXT HEADER & TELEMETRY BAR ==================== -->
+      <section class="context-band" aria-label="运行概况">
+        <div class="page-heading-row">
+          <div>
+            <h1 class="page-title">工作流编排与执行</h1>
+            <p class="page-subtitle">实时跟踪构建、安全扫描、生产发布门禁与 Argo Rollouts 渐进式交付。</p>
+          </div>
+          <span class="tag-chip mono">Scheme C · 纯 DOM 泳道</span>
+        </div>
+
+        <div class="telemetry-card" role="region" aria-label="运行遥测摘要">
+          <div class="telemetry-item">
+            <span class="telemetry-label">执行状态</span>
+            <div>
+              <span id="telemetry-status-badge" class="badge" data-tone="warning">
+                <span class="badge-dot"></span><span>待审批</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="telemetry-item">
+            <span class="telemetry-label">节点进度</span>
+            <div class="progress-inline">
+              <span id="telemetry-progress-text" class="telemetry-value mono tnum">4 / 7</span>
+              <div class="progress-track" role="progressbar" aria-label="节点执行进度" aria-valuemin="0" aria-valuemax="7" aria-valuenow="4" id="telemetry-progressbar">
+                <div id="telemetry-progress-fill" class="progress-fill" style="width: 57%;"></div>
+              </div>
+              <span id="telemetry-duration" class="telemetry-label mono tnum">累计 2m 29s</span>
+            </div>
+          </div>
+
+          <div class="telemetry-item">
+            <span class="telemetry-label">目标集群</span>
+            <span class="telemetry-value mono">cn-east-1-prod-01</span>
+          </div>
+
+          <div class="telemetry-item">
+            <span class="telemetry-label">代码提交</span>
+            <span class="telemetry-value mono">main · <span style="color: var(--primary-text);">9a8f4c2</span></span>
+          </div>
+
+          <div class="telemetry-actions">
+            <button type="button" id="btn-primary-cta" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span id="primary-cta-label">批准发布</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MAIN WORKSPACE ==================== -->
+      <main class="workspace-main">
+        <!-- View 1: Scheme C Swimlane -->
+        <section id="view-swimlane" aria-label="方案 C 泳道画布">
+          <div id="swimlane-board" class="swimlane-board"></div>
+          <div class="canvas-legend">
+            <div class="legend-items">
+              <span class="legend-item"><span class="legend-swatch" style="background-color: var(--success);"></span>成功</span>
+              <span class="legend-item"><span class="legend-swatch" style="background-color: var(--primary);"></span>运行中</span>
+              <span class="legend-item"><span class="legend-swatch" style="background-color: var(--warn-bar);"></span>有告警 / 待审批</span>
+              <span class="legend-item"><span class="legend-swatch" style="background-color: var(--error);"></span>失败</span>
+              <span class="legend-item"><span class="legend-swatch" style="background-color: var(--text-muted);"></span>排队中</span>
+            </div>
+            <span class="mono tnum">点击任意节点打开 520px 检查抽屉</span>
+          </div>
+        </section>
+
+        <!-- View 2: Gantt Execution Timeline -->
+        <section id="view-timeline" class="panel-container" aria-label="执行甘特时间轴" hidden>
+          <div class="gantt-card">
+            <div class="gantt-header">
+              <div>
+                <h2 class="gantt-title">执行甘特时间轴</h2>
+              </div>
+              <span id="gantt-total-span" class="telemetry-label mono tnum">总跨度：4m 56s</span>
+            </div>
+            <div class="gantt-scale-row">
+              <span>节点与所属阶段</span>
+              <div id="gantt-ticks" class="gantt-ticks"></div>
+              <span style="text-align: right;">耗时与状态</span>
+            </div>
+            <div id="gantt-rows"></div>
+          </div>
+        </section>
+
+        <!-- View 3: Live Compiled Argo YAML (L3 Opaque) -->
+        <section id="view-yaml" class="panel-container" aria-label="Argo YAML 预览" hidden>
+          <div class="yaml-toolbar">
+            <div style="display: flex; align-items: center; gap: var(--space-2);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary-text);" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              <span class="mono" style="font-weight: 600;">order-service-release-v3.2.yaml</span>
+              <span class="telemetry-label">由 PipelineIR 实时编译生成</span>
+            </div>
+            <button type="button" id="btn-copy-yaml" class="btn btn-outline btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              复制 YAML
+            </button>
+          </div>
+          <div class="code-surface">
+            <div class="code-header">
+              <span>apiVersion: argoproj.io/v1alpha1 · kind: Workflow</span>
+              <span>namespace: prod-commerce</span>
+            </div>
+            <pre id="yaml-output" class="code-body"></pre>
+          </div>
+        </section>
+      </main>
+
+      <!-- ==================== MOBILE FLOATING GLASS DOCK (< 1024px) ==================== -->
+      <nav class="mobile-dock" aria-label="移动端视图切换">
+        <button type="button" class="dock-btn" data-view="swimlane" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          泳道
+        </button>
+        <button type="button" class="dock-btn" data-view="timeline" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg>
+          时间轴
+        </button>
+        <button type="button" class="dock-btn" data-view="yaml" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          YAML
+        </button>
+        <button type="button" id="btn-mobile-reset" class="dock-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          重置
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== RIGHT 520px INSPECTOR SHEET ==================== -->
+    <div id="inspector-sheet" class="sheet-root" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+      <div class="sheet-backdrop" id="sheet-backdrop"></div>
+      <aside class="sheet-panel">
+        <div class="sheet-header">
+          <div class="sheet-title-wrap">
+            <div class="sheet-title-line">
+              <span id="sheet-status-icon" class="node-icon"></span>
+              <h2 id="sheet-title" class="sheet-title">节点详情</h2>
+              <span id="sheet-status-badge" class="badge" data-tone="pending"><span class="badge-dot"></span><span>排队中</span></span>
+            </div>
+            <p id="sheet-subtitle" class="sheet-subtitle"></p>
+          </div>
+          <button type="button" id="btn-close-sheet" class="btn btn-ghost btn-icon" aria-label="关闭检查抽屉">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="sheet-tabs">
+          <div class="segmented" role="tablist" aria-label="节点检查选项卡">
+            <button type="button" class="seg-btn" role="tab" data-inspector-tab="logs" aria-selected="true">Pod 日志</button>
+            <button type="button" class="seg-btn" role="tab" data-inspector-tab="config" aria-selected="false">执行参数</button>
+            <button type="button" class="seg-btn" role="tab" data-inspector-tab="artifacts" aria-selected="false">构建产物</button>
+          </div>
+        </div>
+
+        <div id="sheet-body" class="sheet-body"></div>
+
+        <div class="sheet-footer">
+          <button type="button" id="btn-delete-node" class="btn btn-destructive btn-sm">删除节点</button>
+          <button type="button" id="btn-done-sheet" class="btn btn-primary btn-sm">完成检查</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==================== TOAST (Full 1px Border, No Left Bar) ==================== -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-icon"></span>
+      <span id="toast-text"></span>
+    </div>
+
+    <script>
+      // ======================================================================
+      // ICONS (Lucide SVG, stroke-width 1.75, zero emojis/unicode glyphs)
+      // ======================================================================
+      const ICONS = {
+        check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+        checkCircle: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+        loader: '<svg class="icon-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
+        alertTriangle: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+        xCircle: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+        clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        shieldCheck: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>',
+        gitBranch: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>',
+        plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+        copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+        box: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+        download: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>',
+        sun: '<path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+        moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+        play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+      };
+
+      // ======================================================================
+      // WORKFLOW DATA (#run-482)
+      // ======================================================================
+      function cloneInitialWorkflow() {
+        return {
+          id: 'wf-order-release',
+          runNumber: '#run-482',
+          name: 'order-service-release-v3.2',
+          cluster: 'cn-east-1-prod-01',
+          namespace: 'prod-commerce',
+          source: {
+            repo: 'org/order-service',
+            branch: 'main',
+            sha: '9a8f4c2',
+            commitMsg: 'feat(checkout): 新增支付重试幂等防护',
+            author: '张三',
+            trigger: 'Git Webhook · Push',
+          },
+          stages: [
+            {
+              id: 'stage-build',
+              name: '构建与验证',
+              branches: [
+                {
+                  id: 'br-build',
+                  label: '轨道 A · 编译与打包',
+                  steps: [
+                    {
+                      id: 'go-build',
+                      name: 'Go 构建与产物',
+                      type: 'task',
+                      image: 'golang:1.22-alpine',
+                      command: 'CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/order-api ./cmd/server',
+                      cpu: '1000m',
+                      mem: '2Gi',
+                      status: 'succeeded',
+                      durationSec: 84,
+                      startOffsetSec: 0,
+                      badge: '',
+                      artifacts: ['bin/order-api (18.4 MB)', 'build-metadata.json'],
+                      logs: [
+                        { level: 'muted', text: '[07:01:02] 正在检出 org/order-service@9a8f4c2（耗时 1.2s）' },
+                        { level: 'default', text: '[07:01:05] go: downloading github.com/gin-gonic/gin v1.9.1' },
+                        { level: 'default', text: '[07:01:18] go: downloading go.opentelemetry.io/otel v1.24.0' },
+                        { level: 'default', text: '[07:02:14] 正在使用 Go 1.22.1 编译 128 个代码包' },
+                        { level: 'ok', text: '[07:02:26] [OK] 二进制产物已生成：bin/order-api（18.4 MB）' },
+                      ],
+                    },
+                    {
+                      id: 'kaniko-image',
+                      name: '构建并推送镜像',
+                      type: 'task',
+                      image: 'gcr.io/kaniko-project/executor:v1.21',
+                      command: 'kaniko --dockerfile=Dockerfile --destination=harbor.internal/commerce/order-api:v3.2.0',
+                      cpu: '2000m',
+                      mem: '4Gi',
+                      status: 'succeeded',
+                      durationSec: 65,
+                      startOffsetSec: 84,
+                      badge: '',
+                      artifacts: ['harbor.internal/commerce/order-api:v3.2.0', 'digest: sha256:8e41f...92a'],
+                      logs: [
+                        { level: 'default', text: '[07:02:27] INFO[0000] 拉取基础镜像 gcr.io/distroless/static:nonroot' },
+                        { level: 'default', text: '[07:02:45] INFO[0018] 正在生成文件系统快照' },
+                        { level: 'default', text: '[07:03:18] INFO[0051] 推送镜像 harbor.internal/commerce/order-api:v3.2.0' },
+                        { level: 'ok', text: '[07:03:32] [OK] 已推送 digest sha256:8e41f90c3b2d...92a' },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  id: 'br-security',
+                  label: '轨道 B · 质量与安全扫描',
+                  steps: [
+                    {
+                      id: 'unit-test',
+                      name: '单元与契约测试',
+                      type: 'task',
+                      image: 'golang:1.22-alpine',
+                      command: 'go test -race -coverprofile=coverage.out ./...',
+                      cpu: '1000m',
+                      mem: '2Gi',
+                      status: 'succeeded',
+                      durationSec: 58,
+                      startOffsetSec: 0,
+                      badge: '覆盖率 91.4%',
+                      artifacts: ['coverage.out', 'junit-report.xml'],
+                      logs: [
+                        { level: 'default', text: '[07:01:03] === RUN   TestOrderIdempotencyGuard' },
+                        { level: 'default', text: '[07:01:12] --- PASS: TestOrderIdempotencyGuard (0.14s)' },
+                        { level: 'default', text: '[07:01:49] PASS：164 项通过，0 项失败，0 项跳过' },
+                        { level: 'ok', text: '[07:02:01] [OK] 语句覆盖率 91.4%（门禁阈值 >= 80%）' },
+                      ],
+                    },
+                    {
+                      id: 'trivy-scan',
+                      name: 'Trivy SBOM 与扫描',
+                      type: 'task',
+                      image: 'aquasec/trivy:0.48.0',
+                      command: 'trivy image --severity MEDIUM,HIGH,CRITICAL --format json order-api:v3.2.0',
+                      cpu: '500m',
+                      mem: '1Gi',
+                      status: 'warning',
+                      durationSec: 42,
+                      startOffsetSec: 58,
+                      badge: '2 项低危',
+                      artifacts: ['trivy-report.json', 'sbom-spdx.json'],
+                      logs: [
+                        { level: 'muted', text: '[07:02:02] 正在拉取 Trivy 漏洞库 v2' },
+                        { level: 'default', text: '[07:02:19] 扫描镜像层与 Go 模块依赖树' },
+                        { level: 'default', text: '[07:02:40] 汇总：0 CRITICAL，0 HIGH，0 MEDIUM，2 LOW' },
+                        { level: 'warn', text: '[07:02:44] [WARN] 策略放行但带告警：2 项 LOW CVE 已写入 SBOM' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'stage-gate',
+              name: '发布门禁',
+              branches: [
+                {
+                  id: 'br-approval',
+                  label: '人工授权确认',
+                  steps: [
+                    {
+                      id: 'prod-approval',
+                      name: '生产发布审批',
+                      type: 'approval',
+                      image: 'platform/approval-gate:v1.4',
+                      command: '需要 @payments-leads 至少 1 位负责人批准',
+                      cpu: '100m',
+                      mem: '128Mi',
+                      status: 'waiting-approval',
+                      durationSec: 0,
+                      startOffsetSec: 149,
+                      badge: '待处理',
+                      artifacts: ['change-ticket-CHG-4910.md'],
+                      logs: [
+                        { level: 'muted', text: '[07:03:33] 正在评估 prod-commerce 的 OPA 发布策略' },
+                        { level: 'default', text: '[07:03:34] 命中策略：high-tier-service-manual-gate' },
+                        { level: 'default', text: '[07:03:34] 已通知飞书群「核心支付发布审批」与值班负责人' },
+                        { level: 'warn', text: '[07:03:35] [WAIT] 流程已挂起，等待主管批准后恢复 Argo CD 同步' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'stage-deploy',
+              name: 'K8s 交付',
+              branches: [
+                {
+                  id: 'br-deploy',
+                  label: '渐进式放量轨道',
+                  steps: [
+                    {
+                      id: 'argocd-sync',
+                      name: 'Argo CD 同步',
+                      type: 'task',
+                      image: 'quay.io/argoproj/argocd:v2.10',
+                      command: 'argocd app sync order-service-prod --prune --timeout 180',
+                      cpu: '500m',
+                      mem: '512Mi',
+                      status: 'pending',
+                      durationSec: 36,
+                      startOffsetSec: 165,
+                      badge: '',
+                      artifacts: ['argocd-diff.patch'],
+                      logs: [
+                        { level: 'muted', text: '[排队中] 等待上游「生产发布审批」通过后自动启动' },
+                      ],
+                    },
+                    {
+                      id: 'canary-rollout',
+                      name: 'Canary 灰度发布',
+                      type: 'task',
+                      image: 'quay.io/argoproj/kubectl-argo-rollouts:v1.6',
+                      command: 'kubectl argo rollouts promote order-service --steps 10%,50%,100%',
+                      cpu: '500m',
+                      mem: '512Mi',
+                      status: 'pending',
+                      durationSec: 95,
+                      startOffsetSec: 201,
+                      badge: '10/50/100%',
+                      artifacts: ['prometheus-canary-metrics.json'],
+                      logs: [
+                        { level: 'muted', text: '[排队中] 等待 Argo CD 同步达到就绪态' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        };
+      }
+
+      // ======================================================================
+      // STATE & URL QUERY INITIALIZATION
+      // ======================================================================
+      const params = new URLSearchParams(window.location.search);
+      let workflow = cloneInitialWorkflow();
+      let viewMode = ['swimlane', 'timeline', 'yaml'].includes(params.get('view')) ? params.get('view') : 'swimlane';
+      let selectedStepId = params.get('inspect') || null;
+      let inspectorTab = 'logs';
+      let isSimulating = false;
+      let simTimers = [];
+      let toastTimer = null;
+      let lastTriggerEl = null;
+
+      const rootEl = document.documentElement;
+      const initTheme = params.get('theme');
+      const initMode = params.get('mode');
+      const initSurface = params.get('surface');
+      if (['jade-peach', 'enamel-yellow', 'cloisonne-pink', 'purple-celadon'].includes(initTheme)) {
+        rootEl.dataset.theme = initTheme;
+      }
+      if (['light', 'dark'].includes(initMode)) {
+        rootEl.dataset.mode = initMode;
+      }
+      if (['liquid', 'crisp'].includes(initSurface)) {
+        rootEl.dataset.surface = initSurface;
+      }
+
+      // ======================================================================
+      // HELPERS
+      // ======================================================================
+      function formatSec(sec) {
+        if (!sec || sec <= 0) return '0s';
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
+      }
+
+      function statusMeta(status) {
+        switch (status) {
+          case 'succeeded': return { label: '成功', tone: 'success', icon: ICONS.checkCircle };
+          case 'running': return { label: '运行中', tone: 'running', icon: ICONS.loader };
+          case 'warning': return { label: '有告警', tone: 'warning', icon: ICONS.alertTriangle };
+          case 'waiting-approval': return { label: '待审批', tone: 'warning', icon: ICONS.shieldCheck };
+          case 'failed': return { label: '失败', tone: 'error', icon: ICONS.xCircle };
+          default: return { label: '排队中', tone: 'pending', icon: ICONS.clock };
+        }
+      }
+
+      function getAllSteps() {
+        const list = [];
+        workflow.stages.forEach((st, stIdx) => {
+          st.branches.forEach((br) => {
+            br.steps.forEach((step) => {
+              list.push({ ...step, stageId: st.id, stageName: st.name, stageIdx: stIdx, branchId: br.id });
+            });
+          });
+        });
+        return list;
+      }
+
+      function findStepEntry(stepId) {
+        for (const st of workflow.stages) {
+          for (const br of st.branches) {
+            const step = br.steps.find((s) => s.id === stepId);
+            if (step) return { stage: st, branch: br, step };
+          }
+        }
+        return null;
+      }
+
+      function getOverallStatus() {
+        const all = getAllSteps();
+        if (all.some((s) => s.status === 'failed')) return 'failed';
+        if (all.some((s) => s.status === 'running')) return 'running';
+        if (all.some((s) => s.status === 'waiting-approval')) return 'waiting-approval';
+        if (all.length > 0 && all.every((s) => s.status === 'succeeded' || s.status === 'warning')) return 'succeeded';
+        return 'pending';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg, tone = 'success') {
+        const el = document.getElementById('toast');
+        el.dataset.tone = tone;
+        document.getElementById('toast-icon').innerHTML =
+          tone === 'warning' ? ICONS.alertTriangle : ICONS.checkCircle;
+        document.getElementById('toast-text').textContent = msg;
+        el.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; }, tone === 'warning' ? 5000 : 3000);
+      }
+
+      function compileArgoYAML() {
+        const lines = [
+          'apiVersion: argoproj.io/v1alpha1',
+          'kind: Workflow',
+          'metadata:',
+          `  name: ${workflow.name}-${workflow.runNumber.replace('#', '')}`,
+          `  namespace: ${workflow.namespace}`,
+          '  labels:',
+          `    platform.io/cluster: ${workflow.cluster}`,
+          `    platform.io/commit: "${workflow.source.sha}"`,
+          'spec:',
+          '  entrypoint: release-dag',
+          '  templates:',
+          '    - name: release-dag',
+          '      dag:',
+          '        tasks:',
+        ];
+
+        let prevStageTails = [];
+        const allTasks = [];
+
+        workflow.stages.forEach((stage) => {
+          const currentTails = [];
+          stage.branches.forEach((branch) => {
+            let prevId = null;
+            branch.steps.forEach((step) => {
+              allTasks.push(step);
+              const deps = prevId ? [prevId] : prevStageTails;
+              lines.push(`          - name: ${step.id}`);
+              lines.push(`            template: ${step.type === 'approval' ? 'suspend-gate' : `tpl-${step.id}`}`);
+              if (deps.length > 0) {
+                lines.push(`            dependencies: [${deps.join(', ')}]`);
+              }
+              prevId = step.id;
+            });
+            if (prevId) currentTails.push(prevId);
+          });
+          prevStageTails = currentTails;
+        });
+
+        lines.push('    - name: suspend-gate');
+        lines.push('      suspend: {}');
+
+        allTasks.filter((s) => s.type !== 'approval').forEach((step) => {
+          lines.push(`    - name: tpl-${step.id}`);
+          lines.push('      container:');
+          lines.push(`        image: ${step.image}`);
+          lines.push('        command: [sh, -c]');
+          lines.push(`        args: ["${step.command.replace(/"/g, '\\"')}"]`);
+          lines.push('        resources:');
+          lines.push('          limits:');
+          lines.push(`            cpu: "${step.cpu}"`);
+          lines.push(`            memory: "${step.mem}"`);
+        });
+
+        return lines.join('\n');
+      }
+
+      // ======================================================================
+      // RENDERING
+      // ======================================================================
+      function updateBadge(el, status) {
+        const meta = statusMeta(status);
+        el.dataset.tone = meta.tone;
+        const dotClass = status === 'running' ? 'badge-dot dot-running' : 'badge-dot';
+        el.innerHTML = `<span class="${dotClass}"></span><span>${meta.label}</span>`;
+      }
+
+      function renderThemeControls() {
+        const activeTheme = rootEl.dataset.theme;
+        document.querySelectorAll('.swatch-btn').forEach((btn) => {
+          const isPressed = btn.dataset.palette === activeTheme;
+          btn.setAttribute('aria-pressed', String(isPressed));
+          btn.innerHTML = isPressed
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
+            : '';
+        });
+
+        const isLiquid = rootEl.dataset.surface === 'liquid';
+        document.getElementById('surface-label').textContent = isLiquid ? '液态玻璃' : '极简扁平';
+        const btnSurf = document.getElementById('btn-surface');
+        btnSurf.className = isLiquid ? 'btn btn-sm btn-surface-active desktop-only' : 'btn btn-outline btn-sm desktop-only';
+
+        const isLight = rootEl.dataset.mode === 'light';
+        document.getElementById('mode-icon').innerHTML = isLight ? ICONS.moon : ICONS.sun;
+        document.getElementById('btn-mode').setAttribute('aria-label', isLight ? '切换深色模式' : '切换浅色模式');
+      }
+
+      function renderTelemetry() {
+        const all = getAllSteps();
+        const completed = all.filter((s) => s.status === 'succeeded' || s.status === 'warning').length;
+        const pct = Math.round((completed / Math.max(1, all.length)) * 100);
+        const overall = getOverallStatus();
+        const elapsed = all
+          .filter((s) => s.status === 'succeeded' || s.status === 'warning')
+          .reduce((max, s) => Math.max(max, (s.startOffsetSec || 0) + (s.durationSec || 0)), 0);
+
+        updateBadge(document.getElementById('header-status-badge'), overall);
+        updateBadge(document.getElementById('telemetry-status-badge'), overall);
+        document.getElementById('telemetry-progress-text').textContent = `${completed} / ${all.length}`;
+        document.getElementById('telemetry-duration').textContent = `累计 ${formatSec(elapsed)}`;
+
+        const bar = document.getElementById('telemetry-progressbar');
+        bar.setAttribute('aria-valuemax', String(all.length));
+        bar.setAttribute('aria-valuenow', String(completed));
+        const fill = document.getElementById('telemetry-progress-fill');
+        fill.style.width = `${pct}%`;
+        fill.dataset.tone = overall === 'failed' ? 'error' : overall === 'succeeded' ? 'success' : 'running';
+
+        const ctaBtn = document.getElementById('btn-primary-cta');
+        const ctaLabel = document.getElementById('primary-cta-label');
+        if (overall === 'waiting-approval') {
+          ctaLabel.textContent = '批准发布';
+          ctaBtn.disabled = false;
+          ctaBtn.className = 'btn btn-primary';
+        } else if (isSimulating) {
+          ctaLabel.textContent = '灰度放量中';
+          ctaBtn.disabled = true;
+          ctaBtn.className = 'btn btn-secondary';
+        } else {
+          ctaLabel.textContent = '重新演练';
+          ctaBtn.disabled = false;
+          ctaBtn.className = 'btn btn-secondary';
+        }
+      }
+
+      function renderSwimlane() {
+        const board = document.getElementById('swimlane-board');
+        const cols = [];
+
+        // Col 0: Source Trigger
+        cols.push(`
+          <section class="stage-col stage-col-source" aria-label="代码源触发">
+            <div class="stage-header">
+              <div class="stage-title-group">
+                ${ICONS.gitBranch}
+                <span class="stage-name">代码源触发</span>
+              </div>
+              <span class="stage-meta">入口</span>
+            </div>
+            <div class="node-card node-card-wide" style="cursor: default;">
+              <div class="node-top">
+                <span class="node-name mono" style="white-space: nowrap;">${escapeHtml(workflow.source.repo)}</span>
+              </div>
+              <div>
+                <span class="badge" data-tone="success"><span class="badge-dot"></span><span>已触发 · Push</span></span>
+              </div>
+              <p class="node-desc">${escapeHtml(workflow.source.commitMsg)}</p>
+              <div class="source-footer">
+                <span class="mono">${escapeHtml(workflow.source.branch)} · ${escapeHtml(workflow.source.sha)}</span>
+                <span>${escapeHtml(workflow.source.author)}</span>
+              </div>
+            </div>
+            <button type="button" class="axis-add-btn" data-insert-stage="-1" title="在代码源后插入阶段" aria-label="在代码源后插入阶段">
+              ${ICONS.plus}
+            </button>
+          </section>
+        `);
+
+        // Stage columns
+        workflow.stages.forEach((stage, stageIdx) => {
+          const isBuild = stage.id === 'stage-build';
+          const isGate = stage.id === 'stage-gate';
+          const isDeploy = stage.id === 'stage-deploy';
+          const colClass = isBuild
+            ? 'stage-col-build'
+            : isGate
+            ? 'stage-col-gate'
+            : isDeploy
+            ? 'stage-col-deploy'
+            : 'stage-col-gate';
+
+          const branchesHtml = stage.branches.map((branch) => {
+            const stepsHtml = branch.steps.map((step, stepIdx) => {
+              const meta = statusMeta(step.status);
+              const isSelected = selectedStepId === step.id;
+              const isGateWaiting = step.type === 'approval' && step.status === 'waiting-approval';
+              const cardExtraClass = isGate ? 'node-card-wide' : isDeploy ? 'node-card-deploy' : '';
+              const badgeHtml = step.badge
+                ? `<span class="tag-chip" data-tone="${meta.tone === 'pending' ? '' : meta.tone}">${escapeHtml(step.badge)}</span>`
+                : '';
+              const gateButtonsHtml = isGateWaiting
+                ? `<div class="gate-actions">
+                     <button type="button" class="btn btn-primary btn-sm" data-gate-action="approve">批准发布</button>
+                     <button type="button" class="btn btn-outline btn-sm" data-gate-action="reject">拒绝变更</button>
+                   </div>`
+                : '';
+
+              const connectorHtml = stepIdx < branch.steps.length - 1
+                ? `<div class="serial-connector" data-active="${step.status === 'succeeded' || step.status === 'warning'}"></div>`
+                : '';
+
+              return `
+                <div role="button" tabindex="0" class="node-card ${cardExtraClass}" data-step-id="${step.id}" data-status="${step.status}" data-selected="${isSelected}" aria-label="查看节点 ${escapeHtml(step.name)} 详情">
+                  <div class="node-top">
+                    <span class="node-icon" data-status="${step.status}">${meta.icon}</span>
+                    <span class="node-name">${escapeHtml(step.name)}</span>
+                  </div>
+                  <div class="node-cmd" title="${escapeHtml(step.command)}">${escapeHtml(step.command)}</div>
+                  <div class="node-footer">
+                    <span class="node-duration">${ICONS.clock}${step.status === 'pending' ? '排队中' : formatSec(step.durationSec)}</span>
+                    ${badgeHtml}
+                  </div>
+                  ${gateButtonsHtml}
+                </div>
+                ${connectorHtml}
+              `;
+            }).join('');
+
+            return `
+              <div class="branch-block">
+                ${branch.label ? `<div class="branch-label">${escapeHtml(branch.label)}</div>` : ''}
+                <div class="branch-row">${stepsHtml}</div>
+              </div>
+            `;
+          }).join('');
+
+          const extraNotice = isGate
+            ? `<div class="policy-notice">
+                 ${ICONS.alertTriangle}
+                 <span>OPA 策略提醒：Trivy 检出 2 项低危 CVE，已在 SBOM 归档；核心交易服务仍需主管人工放行。</span>
+               </div>`
+            : isDeploy
+            ? `<div class="policy-notice" style="border-color: var(--info-border); background-color: var(--info-soft); color: var(--info-text);">
+                 ${ICONS.shieldCheck}
+                 <span>放量期间若 P99 延迟高于 150ms 或错误率高于 1%，Argo Rollouts 将自动回滚。</span>
+               </div>`
+            : '';
+
+          const parallelBtn = isBuild || (!isGate && !isDeploy)
+            ? `<button type="button" class="dashed-add-btn" data-add-parallel="${stage.id}">${ICONS.plus}添加并行任务</button>`
+            : '';
+
+          cols.push(`
+            <section class="stage-col ${colClass}" aria-label="${escapeHtml(stage.name)}">
+              <div class="stage-header">
+                <div class="stage-title-group">
+                  <span class="stage-index">${String(stageIdx + 1).padStart(2, '0')}</span>
+                  <span class="stage-name">${escapeHtml(stage.name)}</span>
+                </div>
+                <span class="stage-meta">${stage.branches.length > 1 ? `${stage.branches.length} 条并行` : '单轨道'}</span>
+              </div>
+              <div class="branches-stack">
+                ${branchesHtml}
+                ${extraNotice}
+                ${parallelBtn}
+              </div>
+              <button type="button" class="axis-add-btn" data-insert-stage="${stageIdx}" title="在此阶段后插入新阶段" aria-label="在 ${escapeHtml(stage.name)} 后插入新阶段">
+                ${ICONS.plus}
+              </button>
+            </section>
+          `);
+        });
+
+        // Trailing Add Stage
+        cols.push(`
+          <section class="stage-col stage-col-add" aria-label="添加阶段">
+            <div class="stage-header">
+              <span class="stage-meta">扩展阶段</span>
+            </div>
+            <button type="button" class="dashed-add-btn dashed-add-col" data-insert-stage="${workflow.stages.length - 1}">
+              ${ICONS.plus}
+              <span>添加阶段</span>
+            </button>
+          </section>
+        `);
+
+        board.innerHTML = cols.join('');
+      }
+
+      function renderTimeline() {
+        const all = getAllSteps();
+        const total = all.reduce((max, s) => Math.max(max, (s.startOffsetSec || 0) + (s.durationSec || 20)), 300);
+        document.getElementById('gantt-total-span').textContent = `总跨度：${formatSec(total)}`;
+
+        const tickCount = 5;
+        const ticks = [];
+        for (let i = 0; i <= tickCount; i++) {
+          ticks.push(`<span>${formatSec(Math.round((total / tickCount) * i))}</span>`);
+        }
+        document.getElementById('gantt-ticks').innerHTML = ticks.join('');
+
+        document.getElementById('gantt-rows').innerHTML = all.map((step) => {
+          const meta = statusMeta(step.status);
+          const leftPct = Math.min(88, Math.round(((step.startOffsetSec || 0) / total) * 100));
+          const widthPct = Math.max(6, Math.round(((step.durationSec || 18) / total) * 100));
+          return `
+            <button type="button" class="gantt-row" data-step-id="${step.id}">
+              <div class="gantt-step-info">
+                <span class="node-icon" data-status="${step.status}">${meta.icon}</span>
+                <div style="min-width: 0;">
+                  <div class="gantt-step-name">${escapeHtml(step.name)}</div>
+                  <div class="gantt-step-stage">${String(step.stageIdx + 1).padStart(2, '0')} · ${escapeHtml(step.stageName)}</div>
+                </div>
+              </div>
+              <div class="gantt-track">
+                <div class="gantt-bar" data-status="${step.status}" style="left: ${leftPct}%; width: ${Math.min(100 - leftPct, widthPct)}%;"></div>
+              </div>
+              <div class="gantt-meta">
+                <span>${step.status === 'pending' ? `预估 ${formatSec(step.durationSec)}` : formatSec(step.durationSec)}</span>
+                <span class="badge" data-tone="${meta.tone}"><span class="badge-dot${step.status === 'running' ? ' dot-running' : ''}"></span><span>${meta.label}</span></span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderYaml() {
+        document.getElementById('yaml-output').textContent = compileArgoYAML();
+      }
+
+      function renderViewSwitcher() {
+        document.querySelectorAll('[data-view]').forEach((btn) => {
+          btn.setAttribute('aria-selected', String(btn.dataset.view === viewMode));
+        });
+        document.getElementById('view-swimlane').hidden = viewMode !== 'swimlane';
+        document.getElementById('view-timeline').hidden = viewMode !== 'timeline';
+        document.getElementById('view-yaml').hidden = viewMode !== 'yaml';
+      }
+
+      function renderInspector() {
+        const sheet = document.getElementById('inspector-sheet');
+        const entry = selectedStepId ? findStepEntry(selectedStepId) : null;
+        if (!entry) {
+          sheet.hidden = true;
+          return;
+        }
+        const { step } = entry;
+        const meta = statusMeta(step.status);
+        sheet.hidden = false;
+        document.getElementById('sheet-title').textContent = step.name;
+        document.getElementById('sheet-subtitle').textContent = step.image;
+        const iconEl = document.getElementById('sheet-status-icon');
+        iconEl.dataset.status = step.status;
+        iconEl.innerHTML = meta.icon;
+        updateBadge(document.getElementById('sheet-status-badge'), step.status);
+
+        document.querySelectorAll('[data-inspector-tab]').forEach((btn) => {
+          btn.setAttribute('aria-selected', String(btn.dataset.inspectorTab === inspectorTab));
+        });
+
+        const body = document.getElementById('sheet-body');
+        const gateBanner = step.type === 'approval' && step.status === 'waiting-approval'
+          ? `<div class="approval-box">
+               <div class="approval-box-title">${ICONS.shieldCheck}<span>生产发布门禁等待审批</span></div>
+               <p class="approval-box-desc">批准后将立即恢复执行 Argo CD 同步，并按 10% → 50% → 100% 流量步进发布至 <span class="mono">${escapeHtml(workflow.cluster)}</span>。</p>
+               <div class="approval-box-actions">
+                 <button type="button" class="btn btn-primary btn-sm" data-gate-action="approve">批准并恢复发布</button>
+                 <button type="button" class="btn btn-outline btn-sm" data-gate-action="reject">拒绝变更</button>
+               </div>
+             </div>`
+          : '';
+
+        if (inspectorTab === 'logs') {
+          const logsHtml = step.logs
+            .map((l) => `<div class="log-line" data-level="${l.level}">${escapeHtml(l.text)}</div>`)
+            .join('');
+          body.innerHTML = `
+            ${gateBanner}
+            <div class="code-surface">
+              <div class="code-header">
+                <span>pod/${escapeHtml(step.id)}-7f9b2 · main</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-logs" style="color: var(--code-fg); height: 26px; padding: 0 var(--space-2);">
+                  ${ICONS.copy}复制日志
+                </button>
+              </div>
+              <div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">${logsHtml}</div>
+            </div>
+          `;
+        } else if (inspectorTab === 'config') {
+          body.innerHTML = `
+            ${gateBanner}
+            <div class="field-group">
+              <label class="field-label" for="cfg-name">节点名称</label>
+              <input id="cfg-name" class="field-input" value="${escapeHtml(step.name)}" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="cfg-image">容器镜像</label>
+              <input id="cfg-image" class="field-input mono" value="${escapeHtml(step.image)}" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="cfg-cmd">执行命令与参数</label>
+              <textarea id="cfg-cmd" class="field-textarea" rows="3">${escapeHtml(step.command)}</textarea>
+            </div>
+            <div class="field-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="cfg-cpu">CPU 上限</label>
+                <input id="cfg-cpu" class="field-input mono" value="${escapeHtml(step.cpu)}" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="cfg-mem">Memory 上限</label>
+                <input id="cfg-mem" class="field-input mono" value="${escapeHtml(step.mem)}" />
+              </div>
+            </div>
+          `;
+        } else {
+          const artifacts = step.artifacts || [];
+          body.innerHTML = `
+            ${gateBanner}
+            <p class="telemetry-label" style="margin: 0;">以下产物已归档至对象存储（关联运行批次 <span class="mono">${workflow.runNumber}</span>）。</p>
+            ${artifacts.map((art) => `
+              <div class="artifact-row">
+                <div class="artifact-name">${ICONS.box}<span>${escapeHtml(art)}</span></div>
+                <button type="button" class="btn btn-outline btn-sm" data-download-artifact="${escapeHtml(art)}">${ICONS.download}下载产物</button>
+              </div>
+            `).join('')}
+          `;
+        }
+      }
+
+      function renderAll() {
+        renderThemeControls();
+        renderTelemetry();
+        renderViewSwitcher();
+        renderSwimlane();
+        renderTimeline();
+        renderYaml();
+        renderInspector();
+      }
+
+      // ======================================================================
+      // INTERACTIONS
+      // ======================================================================
+      function updateStep(stepId, mutator) {
+        const entry = findStepEntry(stepId);
+        if (entry) mutator(entry.step);
+      }
+
+      function clearSimTimers() {
+        simTimers.forEach(clearTimeout);
+        simTimers = [];
+      }
+
+      function handleGateDecision(decision) {
+        if (decision === 'reject') {
+          updateStep('prod-approval', (s) => {
+            s.status = 'failed';
+            s.badge = '已拒绝';
+            s.logs.push({ level: 'error', text: '[07:04:12] [FAIL] 变更被 @zhangsan 拒绝，下游交付阶段已终止' });
+          });
+          showToast('发布门禁已拒绝，生产部署已中止。', 'warning');
+          renderAll();
+          return;
+        }
+
+        updateStep('prod-approval', (s) => {
+          s.status = 'succeeded';
+          s.durationSec = 16;
+          s.badge = '已批准';
+          s.logs.push({ level: 'ok', text: '[07:04:10] [OK] 已由 @zhangsan 批准，正在恢复 Argo Workflows DAG' });
+        });
+        isSimulating = true;
+        showToast('门禁已批准，正在启动 Argo CD 同步。');
+        renderAll();
+
+        simTimers.push(setTimeout(() => {
+          updateStep('argocd-sync', (s) => {
+            s.status = 'running';
+            s.logs = [
+              { level: 'muted', text: '[07:04:11] 正在连接 argocd.platform.internal' },
+              { level: 'default', text: '[07:04:14] 正在同步 prod-commerce/order-service（3 份清单变更）' },
+            ];
+          });
+          renderAll();
+        }, 400));
+
+        simTimers.push(setTimeout(() => {
+          updateStep('argocd-sync', (s) => {
+            s.status = 'succeeded';
+            s.logs.push({ level: 'ok', text: '[07:04:46] [OK] 应用 order-service-prod 已同步且就绪' });
+          });
+          updateStep('canary-rollout', (s) => {
+            s.status = 'running';
+            s.badge = '灰度 50%';
+            s.logs = [
+              { level: 'default', text: '[07:04:47] 启动 Argo Rollouts 渐进式放量' },
+              { level: 'ok', text: '[07:04:55] [OK] 步骤 1/3：流量权重 10% · 错误率 0.00% · P99 42ms' },
+              { level: 'default', text: '[07:05:12] 步骤 2/3：流量权重 50% · 正在监测黄金指标' },
+            ];
+          });
+          renderAll();
+        }, 2000));
+
+        simTimers.push(setTimeout(() => {
+          updateStep('canary-rollout', (s) => {
+            s.status = 'succeeded';
+            s.badge = '100% 在线';
+            s.logs.push({ level: 'ok', text: '[07:06:20] [OK] 步骤 3/3：100% 流量已切换至 v3.2.0' });
+          });
+          isSimulating = false;
+          showToast('流水线 #run-482 已完成，v3.2.0 已全量上线。');
+          renderAll();
+        }, 4000));
+      }
+
+      function handleReset() {
+        clearSimTimers();
+        isSimulating = false;
+        workflow = cloneInitialWorkflow();
+        selectedStepId = null;
+        showToast('已重置至生产发布门禁检查点。');
+        renderAll();
+      }
+
+      function handleInsertStage(afterIdx) {
+        const suffix = String(Date.now()).slice(-4);
+        const newStage = {
+          id: `stage-custom-${suffix}`,
+          name: `自定义阶段 ${workflow.stages.length + 1}`,
+          branches: [
+            {
+              id: `br-${suffix}`,
+              label: '冒烟验证轨道',
+              steps: [
+                {
+                  id: `smoke-${suffix}`,
+                  name: '健康检查验证',
+                  type: 'task',
+                  image: 'curlimages/curl:8.5.0',
+                  command: 'curl -sf https://api.prod.internal/healthz',
+                  cpu: '250m',
+                  mem: '256Mi',
+                  status: 'pending',
+                  durationSec: 20,
+                  startOffsetSec: 296,
+                  badge: '',
+                  artifacts: ['smoke-check.log'],
+                  logs: [{ level: 'muted', text: '[排队中] 等待前置阶段完成后执行健康检查' }],
+                },
+              ],
+            },
+          ],
+        };
+        workflow.stages.splice(afterIdx + 1, 0, newStage);
+        showToast('已插入新的流程阶段。');
+        renderAll();
+      }
+
+      function handleAddParallel(stageId) {
+        const stage = workflow.stages.find((s) => s.id === stageId);
+        if (!stage) return;
+        const suffix = String(Date.now()).slice(-4);
+        stage.branches.push({
+          id: `br-par-${suffix}`,
+          label: `轨道 ${String.fromCharCode(65 + stage.branches.length)} · 策略校验`,
+          steps: [
+            {
+              id: `opa-${suffix}`,
+              name: 'OPA 策略校验',
+              type: 'task',
+              image: 'openpolicyagent/conftest:v0.50',
+              command: 'conftest test deploy/k8s/*.yaml',
+              cpu: '500m',
+              mem: '512Mi',
+              status: 'pending',
+              durationSec: 25,
+              startOffsetSec: 0,
+              badge: 'OPA 门禁',
+              artifacts: ['opa-report.json'],
+              logs: [{ level: 'muted', text: '[排队中] 待执行 Rego 合规策略检查' }],
+            },
+          ],
+        });
+        showToast('已新增并行任务轨道。');
+        renderAll();
+      }
+
+      function closeInspector() {
+        selectedStepId = null;
+        renderInspector();
+        renderSwimlane();
+        if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
+          lastTriggerEl.focus();
+          lastTriggerEl = null;
+        }
+      }
+
+      // Event Delegation
+      document.addEventListener('click', (e) => {
+        const gateBtn = e.target.closest('[data-gate-action]');
+        if (gateBtn) {
+          e.stopPropagation();
+          handleGateDecision(gateBtn.dataset.gateAction);
+          return;
+        }
+
+        const insertBtn = e.target.closest('[data-insert-stage]');
+        if (insertBtn) {
+          handleInsertStage(Number(insertBtn.dataset.insertStage));
+          return;
+        }
+
+        const parBtn = e.target.closest('[data-add-parallel]');
+        if (parBtn) {
+          handleAddParallel(parBtn.dataset.addParallel);
+          return;
+        }
+
+        const stepCard = e.target.closest('[data-step-id]');
+        if (stepCard) {
+          lastTriggerEl = stepCard;
+          selectedStepId = stepCard.dataset.stepId;
+          inspectorTab = 'logs';
+          renderInspector();
+          renderSwimlane();
+          document.getElementById('btn-close-sheet').focus();
+          return;
+        }
+
+        const viewBtn = e.target.closest('[data-view]');
+        if (viewBtn) {
+          viewMode = viewBtn.dataset.view;
+          renderViewSwitcher();
+          return;
+        }
+
+        const inspTabBtn = e.target.closest('[data-inspector-tab]');
+        if (inspTabBtn) {
+          inspectorTab = inspTabBtn.dataset.inspectorTab;
+          renderInspector();
+          return;
+        }
+
+        const paletteBtn = e.target.closest('[data-palette]');
+        if (paletteBtn) {
+          rootEl.dataset.theme = paletteBtn.dataset.palette;
+          renderThemeControls();
+          return;
+        }
+
+        const artBtn = e.target.closest('[data-download-artifact]');
+        if (artBtn) {
+          showToast(`已发起产物下载：${artBtn.dataset.downloadArtifact}`);
+          return;
+        }
+
+        if (e.target.closest('#btn-copy-logs')) {
+          const entry = findStepEntry(selectedStepId);
+          if (entry) {
+            navigator.clipboard?.writeText(entry.step.logs.map((l) => l.text).join('\n')).catch(() => {});
+            showToast('已复制 Pod 日志。');
+          }
+        }
+      });
+
+      document.addEventListener('input', (e) => {
+        if (!selectedStepId) return;
+        const entry = findStepEntry(selectedStepId);
+        if (!entry) return;
+        if (e.target.id === 'cfg-name') entry.step.name = e.target.value;
+        if (e.target.id === 'cfg-image') entry.step.image = e.target.value;
+        if (e.target.id === 'cfg-cmd') entry.step.command = e.target.value;
+        if (e.target.id === 'cfg-cpu') entry.step.cpu = e.target.value;
+        if (e.target.id === 'cfg-mem') entry.step.mem = e.target.value;
+        if (e.target.id === 'cfg-name') document.getElementById('sheet-title').textContent = e.target.value || '未命名节点';
+        if (e.target.id === 'cfg-image') document.getElementById('sheet-subtitle').textContent = e.target.value;
+        renderSwimlane();
+        renderYaml();
+      });
+
+      document.getElementById('btn-surface').addEventListener('click', () => {
+        rootEl.dataset.surface = rootEl.dataset.surface === 'liquid' ? 'crisp' : 'liquid';
+        renderThemeControls();
+      });
+      document.getElementById('btn-mode').addEventListener('click', () => {
+        rootEl.dataset.mode = rootEl.dataset.mode === 'light' ? 'dark' : 'light';
+        renderThemeControls();
+      });
+      document.getElementById('btn-reset').addEventListener('click', handleReset);
+      document.getElementById('btn-mobile-reset').addEventListener('click', handleReset);
+      document.getElementById('btn-primary-cta').addEventListener('click', () => {
+        if (getOverallStatus() === 'waiting-approval') {
+          handleGateDecision('approve');
+        } else {
+          handleReset();
+        }
+      });
+      document.getElementById('btn-copy-yaml').addEventListener('click', () => {
+        navigator.clipboard?.writeText(compileArgoYAML()).catch(() => {});
+        showToast('已复制 Argo Workflows YAML。');
+      });
+      document.getElementById('btn-close-sheet').addEventListener('click', closeInspector);
+      document.getElementById('btn-done-sheet').addEventListener('click', closeInspector);
+      document.getElementById('sheet-backdrop').addEventListener('click', closeInspector);
+      document.getElementById('btn-delete-node').addEventListener('click', () => {
+        if (!selectedStepId) return;
+        workflow.stages = workflow.stages
+          .map((st) => ({
+            ...st,
+            branches: st.branches
+              .map((br) => ({ ...br, steps: br.steps.filter((s) => s.id !== selectedStepId) }))
+              .filter((br) => br.steps.length > 0),
+          }))
+          .filter((st) => st.branches.length > 0);
+        selectedStepId = null;
+        showToast('已移除指定工作流节点。', 'warning');
+        renderAll();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && selectedStepId) {
+          closeInspector();
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-step-id]')) {
+          e.preventDefault();
+          e.target.click();
+        }
+      });
+
+      // Initial render
+      renderAll();
+    </script>
+  </body>
+</html>
